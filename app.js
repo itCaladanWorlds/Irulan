@@ -35,11 +35,13 @@
 
   /* ---------- sign-in ---------- */
   function showGate(note) { $('app').hidden = true; $('gate').hidden = false; $('gate-note').textContent = note || ''; $('f-email').hidden = false; $('f-code').hidden = true; }
+  // An email link that came back with an error (expired, or already opened by a mail scanner): say so and let the person ask again.
+  if (/error_code=/.test(location.hash)) { history.replaceState(null, '', location.pathname); setTimeout(function () { showGate('That email link has expired or was already used. Send a new one, then type the code from the email if it shows one.'); }, 0); }
   $('f-email').addEventListener('submit', function (e) {
     e.preventDefault();
     var email = $('email').value.trim().toLowerCase();
     $('gate-note').textContent = 'Sending…';
-    sb.auth.signInWithOtp({ email: email, options: { shouldCreateUser: false } }).then(function (r) {
+    sb.auth.signInWithOtp({ email: email, options: { shouldCreateUser: false, emailRedirectTo: location.origin + location.pathname } }).then(function (r) {
       // Sign-ups are off. An address that was never invited gets the same answer, so nobody learns who is on the list.
       if (r.error && !/signups not allowed|not found/i.test(r.error.message)) { $('gate-note').textContent = 'Could not send a code: ' + r.error.message; return; }
       $('gate-note').textContent = ''; $('sent').textContent = 'If ' + email + ' is invited, a code is on its way. It expires in an hour.';
