@@ -59,6 +59,11 @@
     state.index.pages.forEach(function (p) { if (!by[p.shelf]) { by[p.shelf] = []; order.push(p.shelf); } by[p.shelf].push(p); });
     return order.map(function (s) { return { name: s, pages: by[s] }; });
   }
+  /* A shelf keeps one colour everywhere (rail, cards, rows, breadcrumb): the five series colours, in shelf order. */
+  function hue(name) { var i = -1; shelves().some(function (s, k) { if (s.name === name) { i = k; return true; } }); return i < 0 ? '' : ' c' + (i % 5 + 1); }
+  function tag(name) { return '<span class="tag' + hue(name) + '">' + esc(name) + '</span>'; }
+  function ico(d) { return '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="' + d + '" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>'; }
+  var ICON = { home: 'M3 8.5 8 4l5 4.5V13H3z', bench: 'M3.5 13V8M8 13V3.5M12.5 13V6' };
   function known(path) { return state.index.pages.some(function (p) { return p.path === path; }); }
 
   /* ---------- markdown ---------- */
@@ -98,18 +103,19 @@
   /* ---------- views ---------- */
   function rail(on) {
     var by = {}; shelves().forEach(function (x) { by[x.name] = x; });
-    var h = '<a class="brand" href="#/"><span class="mark"><i></i></span>Irulan</a>' +
-      '<a class="it' + (on === 'home' ? ' on' : '') + '" href="#/">Home</a><a class="it' + (on === 'bench' ? ' on' : '') + '" href="#/bench">Benchmarks</a>';
+    var h = '<a class="brand" href="#/"><img class="mark" src="icon.svg" alt="">Irulan</a>' +
+      '<a class="it' + (on === 'home' ? ' on' : '') + '" href="#/">' + ico(ICON.home) + 'Home</a><a class="it' + (on === 'bench' ? ' on' : '') + '" href="#/bench">' + ico(ICON.bench) + 'Benchmarks</a>';
     var used = {};
     GROUPS.forEach(function (g) {
       var rows = g[1].filter(function (n) { return by[n]; });
       if (!rows.length) return;
-      h += '<div class="sep"></div><div class="lab">' + esc(g[0]) + '</div>';
-      rows.forEach(function (n) { used[n] = 1; h += '<a class="it' + (on === n ? ' on' : '') + '" href="#/shelf/' + encodeURIComponent(n) + '" title="' + esc(NOTE[n] || '') + '">' + esc(n) + ' <span>' + by[n].pages.length + '</span></a>'; });
+      h += '<div class="lab">' + esc(g[0]) + '</div>';
+      rows.forEach(function (n) { used[n] = 1; h += '<a class="it' + (on === n ? ' on' : '') + '" href="#/shelf/' + encodeURIComponent(n) + '" title="' + esc(NOTE[n] || '') + '"><i class="dot' + hue(n) + '"></i>' + esc(n) + '<span>' + by[n].pages.length + '</span></a>'; });
     });
     var rest = shelves().filter(function (x) { return !used[x.name]; });
-    if (rest.length) { h += '<div class="sep"></div>'; rest.forEach(function (x) { h += '<a class="it' + (on === x.name ? ' on' : '') + '" href="#/shelf/' + encodeURIComponent(x.name) + '">' + esc(x.name) + ' <span>' + x.pages.length + '</span></a>'; }); }
-    h += '<div class="who">' + esc(state.user || '') + '<br><button id="out">Sign out</button></div>';
+    if (rest.length) { h += '<div class="sep"></div>'; rest.forEach(function (x) { h += '<a class="it' + (on === x.name ? ' on' : '') + '" href="#/shelf/' + encodeURIComponent(x.name) + '"><i class="dot' + hue(x.name) + '"></i>' + esc(x.name) + '<span>' + x.pages.length + '</span></a>'; }); }
+    var u = state.user || '';
+    h += '<div class="who"><i class="av">' + esc(u.charAt(0).toUpperCase()) + '</i><span title="' + esc(u) + '">' + esc(u.split('@')[0]) + '</span><button id="out">Sign out</button></div>';
     $('rail').innerHTML = h;
     $('out').addEventListener('click', function () { sb.auth.signOut().then(function () { location.hash = ''; showGate('You are signed out.'); }); });
   }
@@ -148,11 +154,11 @@
     h += secHead('Where to read', 'The shelves are in the left column. Read the first four in order; the rest are for looking things up.');
     h += '<div id="path"></div>';
     var ref = GROUPS[1][1].filter(function (n) { return by[n]; });
-    if (ref.length) h += '<div class="grid">' + ref.map(function (n) { return '<a class="card" href="#/shelf/' + encodeURIComponent(n) + '"><h3>' + esc(n) + '</h3><p>' + esc(NOTE[n] || '') + '</p><p class="note">' + by[n].pages.length + ' page' + (by[n].pages.length === 1 ? '' : 's') + '</p></a>'; }).join('') + '</div>';
+    if (ref.length) h += '<div class="grid">' + ref.map(function (n) { return '<a class="card" href="#/shelf/' + encodeURIComponent(n) + '">' + tag(n) + '<p>' + esc(NOTE[n] || '') + '</p><p class="note">' + by[n].pages.length + ' page' + (by[n].pages.length === 1 ? '' : 's') + '</p></a>'; }).join('') + '</div>';
 
     h += '<h2>Changed most recently</h2><div class="card rows">';
     state.index.pages.slice().filter(function (p) { return p.changed_at; }).sort(function (a, b) { return a.changed_at < b.changed_at ? 1 : -1; }).slice(0, 8).forEach(function (p) {
-      h += '<a href="' + link(p.path) + '"><b>' + esc(p.title) + '</b><span class="meta">' + esc(p.shelf) + ' · ' + esc(when(p.changed_at)) + '</span><span class="s">' + esc(p.summary) + '</span></a>';
+      h += '<a href="' + link(p.path) + '"><b>' + esc(p.title) + '</b><span class="meta">' + tag(p.shelf) + esc(when(p.changed_at)) + '</span><span class="s">' + esc(p.summary) + '</span></a>';
     });
     h += '</div>';
     $('view').innerHTML = h;
@@ -186,7 +192,7 @@
     var s = shelves().filter(function (x) { return x.name === name; })[0];
     if (!s) return missing();
     rail(name);
-    $('view').innerHTML = '<h1>' + esc(name) + '</h1>' + (NOTE[name] ? '<p class="lead">' + esc(NOTE[name]) + '</p>' : '') + '<div class="grid">' + s.pages.map(function (p) { return '<a class="card" href="' + link(p.path) + '"><h3>' + esc(p.title) + '</h3><p>' + esc(p.summary) + '</p><p class="note">changed ' + esc(when(p.changed_at)) + '</p></a>'; }).join('') + '</div>';
+    $('view').innerHTML = '<h1><i class="dot big' + hue(name) + '"></i>' + esc(name) + '</h1>' + (NOTE[name] ? '<p class="lead">' + esc(NOTE[name]) + '</p>' : '') + '<div class="grid">' + s.pages.map(function (p) { return '<a class="card" href="' + link(p.path) + '"><h3>' + esc(p.title) + '</h3><p>' + esc(p.summary) + '</p><p class="note">changed ' + esc(when(p.changed_at)) + '</p></a>'; }).join('') + '</div>';
   }
   function page(path, frag) {
     $('view').innerHTML = '<p class="note">Loading…</p>';
@@ -194,7 +200,7 @@
       if (!p) return missing();
       rail(p.shelf);
       var r = render(p);
-      $('view').innerHTML = '<div class="bar"><a class="meta" href="#/shelf/' + encodeURIComponent(p.shelf) + '">' + esc(p.shelf) + '</a><span class="meta">›</span><span class="meta">' + esc(p.path) + '</span><span class="meta">· changed ' + esc(when(p.changed_at)) + '</span></div>' +
+      $('view').innerHTML = '<div class="bar"><a class="meta" href="#/shelf/' + encodeURIComponent(p.shelf) + '">' + tag(p.shelf) + '</a><span class="meta">›</span><span class="meta">' + esc(p.path) + '</span><span class="meta">· changed ' + esc(when(p.changed_at)) + '</span></div>' +
         '<div class="doc"><article class="card">' + r.html + '</article>' + (r.toc.length > 2 ? '<aside class="toc"><div class="lab">On this page</div>' + r.toc.map(function (t) { return '<a class="l' + t.n + '" href="' + link(p.path, t.id) + '">' + esc(t.t) + '</a>'; }).join('') + '</aside>' : '') + '</div>';
       if (window.Diagrams) Diagrams.enhance($('view').querySelector('article'), { link: dlink });
       document.title = p.title + ' · Irulan';
@@ -208,7 +214,7 @@
     }).catch(fail);
   }
   function mark(snippet, q) { var h = esc(snippet.replace(/\s+/g, ' ')); q.trim().split(/\s+/).filter(function (w) { return w.length > 1; }).forEach(function (w) { h = h.replace(new RegExp('(' + esc(w).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'ig'), '<mark>$1</mark>'); }); return h; }
-  function hitRow(h) { return '<a href="' + link(h.path) + '"><b>' + esc(h.title) + '</b><span class="meta">' + esc(h.shelf) + '</span><span class="s">' + mark(h.snippet || '', $('q').value) + '</span></a>'; }
+  function hitRow(h) { return '<a href="' + link(h.path) + '"><b>' + esc(h.title) + '</b><span class="meta">' + tag(h.shelf) + '</span><span class="s">' + mark(h.snippet || '', $('q').value) + '</span></a>'; }
   function bench() {
     rail('bench');
     var site = state.index.site || {}, ms = site.measurements || [];

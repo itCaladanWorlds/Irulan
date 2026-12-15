@@ -9,13 +9,13 @@
 <link rel="icon" href="icon.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="style.css">
-<link rel="stylesheet" href="diagrams.css">
+<link rel="stylesheet" href="style.css?v=20261215b">
+<link rel="stylesheet" href="diagrams.css?v=20261215b">
 </head>
 <body>
 <div id="gate" class="gate" hidden>
   <div class="card">
-    <span class="mark"><i></i></span>
+    <img class="mark" src="icon.svg" alt="">
     <h1>Sign in to Irulan</h1>
     <form id="f-email">
       <p>Irulan is invite only. Enter your email and we will send you a six-digit code.</p>
@@ -34,7 +34,7 @@
 <div id="app" class="app" hidden>
   <nav class="rail" id="rail"></nav>
   <div class="main">
-    <div class="cmd"><form id="f-search" autocomplete="off"><input id="q" placeholder="Search every page" aria-label="Search"><kbd>/</kbd><div id="live"></div></form></div>
+    <header class="cmd"><form id="f-search" autocomplete="off"><input id="q" type="search" placeholder="Search every page" aria-label="Search"><kbd>/</kbd><div id="live"></div></form></header>
     <div id="view"></div>
   </div>
 </div>
@@ -42,7 +42,7 @@
 <script src="vendor/marked.umd.js"></script>
 <script src="vendor/purify.min.js"></script>
 <script src="vendor/anime-lite.js"></script>
-<script src="diagrams.js"></script>
-<script src="app.js"></script>
+<script src="diagrams.js?v=20261215b"></script>
+<script src="app.js?v=20261215b"></script>
 </body>
 </html>
