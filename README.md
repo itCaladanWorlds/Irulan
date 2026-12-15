@@ -1,0 +1,12 @@
+# Irulan
+
+The viewer for the Ix wiki. This repository holds the viewer's code only: there is no wiki content here, and nothing secret.
+
+- **How it works.** The page asks you to sign in with an emailed code. Pages are then read from the database, which returns them only to a signed-in founder. The check is in the database, not in this code.
+- **The two values in `app.js`** (the project address and its publishable key) are public by design, the same as in Mentat's repository. Without a signed-in founder the database returns nothing.
+- **Editing** happens on the Mac mini, in the local Irulan. This online copy is read-only and is refreshed by `tools/studio/irulan/publish.py` in the plan folder.
+- **Not published online:** pages about how the station is set up and secured, and the rules agents follow.
+
+Never commit wiki pages, keys or data to this repository.
+
+Bundled libraries, unmodified, in `vendor/`: supabase-js 2.120.0 (MIT), marked 18.4.2 (MIT), DOMPurify 3.5.1 (MPL-2.0 or Apache-2.0).

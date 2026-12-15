@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src https://nssgftrgbqdlsbzszjfh.supabase.co; form-action 'none'; base-uri 'none'">
+<title>Irulan</title>
+<link rel="icon" href="icon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="gate" class="gate" hidden>
+  <div class="card">
+    <span class="mark"><i></i></span>
+    <h1>Sign in to Irulan</h1>
+    <form id="f-email">
+      <p>Irulan is invite only. Enter your email and we will send you a six-digit code.</p>
+      <label>Email<input id="email" type="email" required autocomplete="email"></label>
+      <button class="btn">Send code</button>
+    </form>
+    <form id="f-code" hidden>
+      <p id="sent"></p>
+      <label>Code<input id="code" inputmode="numeric" autocomplete="one-time-code" required pattern="[0-9]{6,8}"></label>
+      <button class="btn">Sign in</button>
+      <p><button type="button" id="again" class="btn q" style="margin-top:8px">Use another email</button></p>
+    </form>
+    <p id="gate-note" role="status"></p>
+  </div>
+</div>
+<div id="app" class="app" hidden>
+  <nav class="rail" id="rail"></nav>
+  <div class="main">
+    <div class="cmd"><form id="f-search" autocomplete="off"><input id="q" placeholder="Search every page" aria-label="Search"><kbd>/</kbd><div id="live"></div></form></div>
+    <div id="view"></div>
+  </div>
+</div>
+<script src="vendor/supabase.js"></script>
+<script src="vendor/marked.umd.js"></script>
+<script src="vendor/purify.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
