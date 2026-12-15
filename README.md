@@ -1,6 +1,6 @@
 # Irulan
 
-The viewer for the Ix wiki. This repository holds the viewer's code only: there is no wiki content here, and nothing secret.
+Irulan is the Ix plan. This repository is only its online viewer: the pages themselves are Markdown files in the plan folder on the Mac mini and are stored in the brain's database, so there is no plan content here and nothing secret. Mentat holds the task for each brief and never holds the plan.
 
 - **How it works.** The page asks you to sign in with an emailed code. Pages are then read from the database, which returns them only to a signed-in founder. The check is in the database, not in this code.
 - **The two values in `app.js`** (the project address and its publishable key) are public by design, the same as in Mentat's repository. Without a signed-in founder the database returns nothing.
