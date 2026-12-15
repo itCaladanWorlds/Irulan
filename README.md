@@ -9,4 +9,6 @@ The viewer for the Ix wiki. This repository holds the viewer's code only: there 
 
 Never commit wiki pages, keys or data to this repository.
 
-Bundled libraries, unmodified, in `vendor/`: supabase-js 2.120.0 (MIT), marked 18.4.2 (MIT), DOMPurify 3.5.1 (MPL-2.0 or Apache-2.0).
+Bundled libraries in `vendor/`: supabase-js 2.120.0 (MIT), marked 18.4.2 (MIT) and DOMPurify 3.5.1 (MPL-2.0 or Apache-2.0), all unmodified; and `anime-lite.js`, a build of anime.js 5.0.1 (MIT, licence in `vendor/anime-LICENSE.md`) that contains only the parts the diagrams use.
+
+`diagrams.js` and `diagrams.css` draw the flow and bar charts that pages can contain. They are copied from the plan folder (`tools/studio/irulan/diagrams/`); change them there first.

@@ -1,0 +1,49 @@
+/* Irulan diagrams. Uses the same colour tokens as the rest of the wiki, so light and dark both work. */
+.dg{margin:24px 0}
+.dg-title{font-size:13px;font-weight:600;color:var(--ink2);margin:0 0 12px}
+.dg-stage{position:relative}
+.dg-stage.loop-left{padding-left:24px}
+.dg-flow.has-loop .dg-stage{padding-bottom:48px}
+.dg-wires{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none;z-index:0}
+.dg-grid{position:relative;z-index:1;display:grid;grid-template-columns:repeat(var(--cols,1),minmax(0,1fr));gap:32px 36px}
+.dg-wire{fill:none;stroke:var(--muted);stroke-width:1.5;opacity:.7}
+.dg-loop{stroke-dasharray:4 4}
+.dg-arrow{fill:var(--muted)}
+.dg-looplab{font:500 12px var(--font);fill:var(--muted)}
+.dg-dot{fill:var(--accent);opacity:0}
+
+.dg-node{display:block;background:var(--surface);border:1px solid var(--line-strong);border-radius:var(--r);padding:12px 14px;color:var(--ink);box-shadow:var(--shadow-1);min-height:84px}
+a.dg-node{transition:border-color 150ms var(--ease),box-shadow 150ms var(--ease)}
+a.dg-node:hover{border-color:var(--accent);box-shadow:var(--shadow-2);text-decoration:none}
+.dg-top{display:flex;align-items:center;gap:8px;margin-bottom:4px;min-height:20px}
+.dg-top .n{font-size:12px;font-weight:600;color:var(--muted)}
+.dg-top .who{font-size:11px;font-weight:600;padding:1px 7px;border-radius:99px;background:var(--tint);color:var(--ink2)}
+.dg-top .dg-ring{margin-left:auto}
+.dg-node b{display:block;font-weight:600;font-size:14px;line-height:1.3;margin-bottom:2px}
+.dg-node .t{display:block;font-size:12.5px;line-height:1.45;color:var(--ink2)}
+.dg-node.dg-you{border-color:var(--accent);background:var(--accent-soft)}
+.dg-node.dg-you .who{background:var(--accent);color:var(--accent-ink)}
+.dg-node.dg-gate{border-top:3px solid var(--good)}
+.dg-node.dg-passed{border-top:3px solid var(--good)}
+.dg-node.dg-passed .n{color:var(--good)}
+.dg-node.dg-doing{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.dg-node.dg-doing .n{color:var(--accent)}
+.dg-node.dg-later{border-style:dashed;box-shadow:none;background:transparent}
+.dg-legend{display:flex;gap:16px;margin-top:12px;font-size:12px;color:var(--muted)}
+.dg-legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px;border:1px solid var(--line-strong)}
+.dg-legend i.dg-you{background:var(--accent-soft);border-color:var(--accent)}
+.dg-pre .dg-node,.dg-pre .dg-wires{opacity:0}
+
+.dg-ring .tr{stroke:var(--line-strong)}.dg-ring .pr{stroke:var(--good)}
+.dg-spark{display:block}.dg-spark .ln{stroke:var(--accent);stroke-width:1.5}.dg-spark .tg{stroke:var(--muted);stroke-width:1;stroke-dasharray:2 3}.dg-spark .ed{fill:var(--accent)}
+
+.dg-bars .dg-row{display:grid;grid-template-columns:minmax(110px,200px) minmax(0,1fr) auto;gap:12px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line)}
+.dg-bars .dg-row:last-child{border:0}
+.dg-bars .lab{font-size:13px;font-weight:500}.dg-bars .lab small{display:block;font-size:12px;font-weight:400;color:var(--muted)}
+.dg-bars .trk{height:10px;border-radius:99px;background:var(--tint);overflow:hidden}
+.dg-bars .trk i{display:block;height:100%;border-radius:99px;background:var(--accent)}
+.dg-bars .dg-row.passed .trk i{background:var(--good)}.dg-bars .dg-row.later .trk i{background:var(--line-strong)}
+.dg-bars .val{font-size:13px;font-weight:600;min-width:64px;text-align:right}
+
+@media(prefers-reduced-motion:reduce){.dg-pre .dg-node,.dg-pre .dg-wires{opacity:1}}
+@media(max-width:560px){.dg-bars .dg-row{grid-template-columns:minmax(0,1fr) auto;gap:4px 12px}.dg-bars .trk{grid-column:1/-1;grid-row:2}.dg-bars .val{grid-row:1;grid-column:2}}

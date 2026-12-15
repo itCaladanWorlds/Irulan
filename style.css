@@ -59,3 +59,15 @@ mark{background:rgb(227 155 0/.28);color:inherit;border-radius:3px;padding:0 1px
 .who{margin-top:auto;padding:10px;font-size:12px;color:var(--muted)}.who button{background:none;border:0;color:var(--accent);font:inherit;cursor:pointer;padding:0}
 .stamp{font-size:12px;color:var(--muted);margin:-6px 0 14px}
 [hidden]{display:none!important}
+
+.lead{font-size:16px;line-height:1.55;color:var(--ink2);max-width:62ch;margin:0 0 8px}
+.sub{font-size:13px;color:var(--muted);max-width:70ch;margin:-2px 0 12px}
+h2+.sub{margin-top:-2px}
+.start{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));margin:16px 0 8px}
+.start .card{position:relative;padding:14px 16px 14px 52px}
+.start .n{position:absolute;left:16px;top:14px;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent);font-weight:600;font-size:12px}
+.start h3{margin:0 0 2px}
+#steps,#flow,#path{margin:12px 0}
+.focus{margin:12px 0}
+.gate-card{margin:12px 0}.bar.flush{margin:0}.bar.flush h2{margin:0}.gate .btn.gap{margin-top:8px}
+@media(max-width:820px){.rail>*{flex:none}.rail .who{margin:0 0 0 auto;padding:4px 8px}.rail .who br{display:none}}

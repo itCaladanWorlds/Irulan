@@ -15,6 +15,21 @@
   function link(path, frag) { return '#/p/' + path.split('/').map(encodeURIComponent).join('/') + (frag ? '?h=' + encodeURIComponent(frag) : ''); }
   function slug(s) { return s.toLowerCase().replace(/<[^>]+>/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); }
 
+  // What each shelf is for, and the order to read them in. Mirrors SHELVES in the plan's irulan.py.
+  var NOTE = {
+    'Vision': 'Why Ix exists, the plan on one page, and how to start.',
+    'Now': 'The one goal being built, its gates, and the briefs for it.',
+    'Record': 'What each finished brief built, decided and measured.',
+    'As built': 'How each system works today. Written by the brief that built it.',
+    'Decisions': 'Every decision that binds the work.',
+    'Map': 'What has to exist in the end. Reference until a step needs it.',
+    'Research': 'Dossiers written by research agents. Proposals, not decisions.',
+    'Rules for agents': 'What every agent reads.',
+    'Older tasks': 'The parked earlier backlog, kept as a reference.'
+  };
+  var GROUPS = [['Read in this order', ['Vision', 'Now', 'Record', 'As built']], ['Look things up', ['Decisions', 'Map', 'Research', 'Rules for agents', 'Older tasks']]];
+  function dlink(h) { if (h.indexOf('shelf:') === 0) return '#/shelf/' + encodeURIComponent(h.slice(6)); return state.index && known(h) ? link(h) : null; }
+
   /* ---------- sign-in ---------- */
   function showGate(note) { $('app').hidden = true; $('gate').hidden = false; $('gate-note').textContent = note || ''; $('f-email').hidden = false; $('f-code').hidden = true; }
   $('f-email').addEventListener('submit', function (e) {
@@ -70,7 +85,7 @@
       if (href.charAt(0) === '#') { a.setAttribute('href', link(page.path, href.slice(1))); return; }
       var bits = href.split('#'), target = resolve(page.path, bits[0]);
       if (known(target)) a.setAttribute('href', link(target, bits[1]));
-      else { a.removeAttribute('href'); a.title = 'This page is not in the online copy'; a.style.cssText = ''; a.className = 'note'; }
+      else { a.removeAttribute('href'); a.title = 'This page is not in the online copy'; a.className = 'note'; }
     });
     box.querySelectorAll('code').forEach(function (c) {
       if (c.parentNode.tagName === 'PRE' || c.parentNode.tagName === 'A') return;
@@ -82,9 +97,18 @@
 
   /* ---------- views ---------- */
   function rail(on) {
+    var by = {}; shelves().forEach(function (x) { by[x.name] = x; });
     var h = '<a class="brand" href="#/"><span class="mark"><i></i></span>Irulan</a>' +
-      '<a class="it' + (on === 'home' ? ' on' : '') + '" href="#/">Home</a><a class="it' + (on === 'bench' ? ' on' : '') + '" href="#/bench">Benchmarks</a><div class="sep"></div><div class="lab">Shelves</div>';
-    shelves().forEach(function (s) { h += '<a class="it' + (on === s.name ? ' on' : '') + '" href="#/shelf/' + encodeURIComponent(s.name) + '">' + esc(s.name) + ' <span>' + s.pages.length + '</span></a>'; });
+      '<a class="it' + (on === 'home' ? ' on' : '') + '" href="#/">Home</a><a class="it' + (on === 'bench' ? ' on' : '') + '" href="#/bench">Benchmarks</a>';
+    var used = {};
+    GROUPS.forEach(function (g) {
+      var rows = g[1].filter(function (n) { return by[n]; });
+      if (!rows.length) return;
+      h += '<div class="sep"></div><div class="lab">' + esc(g[0]) + '</div>';
+      rows.forEach(function (n) { used[n] = 1; h += '<a class="it' + (on === n ? ' on' : '') + '" href="#/shelf/' + encodeURIComponent(n) + '" title="' + esc(NOTE[n] || '') + '">' + esc(n) + ' <span>' + by[n].pages.length + '</span></a>'; });
+    });
+    var rest = shelves().filter(function (x) { return !used[x.name]; });
+    if (rest.length) { h += '<div class="sep"></div>'; rest.forEach(function (x) { h += '<a class="it' + (on === x.name ? ' on' : '') + '" href="#/shelf/' + encodeURIComponent(x.name) + '">' + esc(x.name) + ' <span>' + x.pages.length + '</span></a>'; }); }
     h += '<div class="who">' + esc(state.user || '') + '<br><button id="out">Sign out</button></div>';
     $('rail').innerHTML = h;
     $('out').addEventListener('click', function () { sb.auth.signOut().then(function () { location.hash = ''; showGate('You are signed out.'); }); });
@@ -92,38 +116,77 @@
   function pill(status) { var s = (status || '').toLowerCase(); var c = s.indexOf('passed') === 0 ? 'passed' : s.indexOf('in progress') === 0 ? 'doing' : ''; return '<span class="pill ' + c + '">' + esc(status) + '</span>'; }
   function stamp() { var s = state.index.site || {}; return '<p class="stamp">Read-only copy, published from the Mac mini ' + esc(when(s.pushed_at) || 'never') + '. Editing happens on the Mac mini.</p>'; }
 
+  var BRIEF_FLOW = [
+    { title: 'Brief', note: 'One task, one goal, written in advance.', who: 'agent', href: 'tasks/alpha/README.md' },
+    { title: 'Claim', note: 'Mentat marks it as being done, so two sessions never take the same one.', who: 'agent' },
+    { title: 'Tests first', note: 'Someone else writes the checks before the code exists.', who: 'agent', href: 'docs/SCOREBOARD.md' },
+    { title: 'Build', note: 'An agent builds it, on the model and effort the brief names.', who: 'agent' },
+    { title: 'Review', note: 'A different model checks the work against the brief.', who: 'agent' },
+    { title: 'Record', note: 'What was built, measured, tried and decided goes into this wiki.', who: 'agent', href: 'docs/records/README.md' },
+    { title: 'You approve', note: 'You look at the evidence and submit the change.', who: 'you' }
+  ];
+  function secHead(t, note) { return '<h2>' + esc(t) + '</h2>' + (note ? '<p class="sub">' + note + '</p>' : ''); }
+
   function home() {
     rail('home');
     var site = state.index.site || {}, gates = site.gates || [];
-    var cur = gates.filter(function (g) { return (g.status || '').toLowerCase().indexOf('passed') !== 0; })[0];
-    var h = '<h1>Where we are</h1>' + stamp();
-    if (cur) h += '<div class="card focus"><div class="k">Focus now · gate ' + esc(cur.gate) + '</div><div class="t">' + esc(cur.step) + '</div><div>' + esc(site.goal || '') + '</div><p class="note">Passes when you: ' + esc((cur.check || '').replace(/^./, function (c) { return c.toLowerCase(); })) + '.</p></div>';
-    h += '<h2>The six steps</h2><div class="steps" id="steps">' + gates.map(function (g) { return '<div class="card step' + ((g.status || '').toLowerCase().indexOf('passed') === 0 ? ' passed' : '') + '" data-gate="' + esc(g.gate) + '"><span class="g">' + esc(g.gate) + '</span><b>' + esc(g.step) + '</b>' + pill(g.status) + '<div class="note" style="margin-top:6px"></div></div>'; }).join('') + '</div>';
-    h += '<div id="waiting"></div><h2>Changed most recently</h2><div class="card rows">';
+    var curIdx = -1; gates.forEach(function (g, i) { if (curIdx < 0 && (g.status || '').toLowerCase().indexOf('passed') !== 0) curIdx = i; });
+    var cur = gates[curIdx];
+    var h = '<h1>Irulan</h1><p class="lead">The wiki for Ix, the drone simulator we are building. It holds the plan, the work as it is done, and what each piece taught us. Agents write it as they build; you read it here.</p>' + stamp();
+
+    var starts = [['docs/START.md', 'Start here', 'The first two weeks, in order.'], ['docs/00-plan.md', 'The plan on one page', 'Vision, map, now, and who does what.'], ['docs/records/DIGEST.md', 'What needs you', 'What agents finished and what waits for your approval.']].filter(function (x) { return known(x[0]); });
+    if (starts.length) h += '<div class="start">' + starts.map(function (x, i) { return '<a class="card" href="' + link(x[0]) + '"><span class="n">' + (i + 1) + '</span><h3>' + esc(x[1]) + '</h3><p>' + esc(x[2]) + '</p></a>'; }).join('') + '</div>';
+
+    h += secHead('Where we are', 'Ix is built in six steps. Each ends in a gate: numbers a test can check, plus a short check only you can do. The steps run left to right.');
+    if (cur) h += '<div class="card focus"><div class="k">Working on · gate ' + esc(cur.gate) + '</div><div class="t">' + esc(cur.step) + '</div><div>' + esc(site.goal || '') + '</div><p class="note">Passes when you: ' + esc((cur.check || '').replace(/^./, function (c) { return c.toLowerCase(); })) + '.</p></div>';
+    h += '<div id="steps"></div><div id="waiting"></div>';
+
+    h += secHead('How the work flows', 'Every task is a brief. An agent takes the next ready brief, builds it, a different model reviews it, and it waits for you. When a step passes its gate, the architect revises the plan from the records and writes the next briefs.');
+    h += '<div id="flow"></div>';
+
+    var by = {}; shelves().forEach(function (x) { by[x.name] = x; });
+    h += secHead('Where to read', 'The shelves are in the left column. Read the first four in order; the rest are for looking things up.');
+    h += '<div id="path"></div>';
+    var ref = GROUPS[1][1].filter(function (n) { return by[n]; });
+    if (ref.length) h += '<div class="grid">' + ref.map(function (n) { return '<a class="card" href="#/shelf/' + encodeURIComponent(n) + '"><h3>' + esc(n) + '</h3><p>' + esc(NOTE[n] || '') + '</p><p class="note">' + by[n].pages.length + ' page' + (by[n].pages.length === 1 ? '' : 's') + '</p></a>'; }).join('') + '</div>';
+
+    h += '<h2>Changed most recently</h2><div class="card rows">';
     state.index.pages.slice().filter(function (p) { return p.changed_at; }).sort(function (a, b) { return a.changed_at < b.changed_at ? 1 : -1; }).slice(0, 8).forEach(function (p) {
       h += '<a href="' + link(p.path) + '"><b>' + esc(p.title) + '</b><span class="meta">' + esc(p.shelf) + ' · ' + esc(when(p.changed_at)) + '</span><span class="s">' + esc(p.summary) + '</span></a>';
     });
-    h += '</div><h2>Shelves</h2><div class="grid">' + shelves().map(function (s) { return '<a class="card" href="#/shelf/' + encodeURIComponent(s.name) + '"><h3>' + esc(s.name) + '</h3><p class="note">' + s.pages.length + ' page' + (s.pages.length === 1 ? '' : 's') + '</p></a>'; }).join('') + '</div>';
+    h += '</div>';
     $('view').innerHTML = h;
+
+    function steps(progress) {
+      var nodes = gates.map(function (g, i) {
+        var passed = (g.status || '').toLowerCase().indexOf('passed') === 0, p = progress && progress[g.gate];
+        var n = { tag: g.gate, title: g.step, href: 'docs/SCOREBOARD.md', who: passed ? 'passed' : i === curIdx ? 'doing' : 'later', note: passed ? 'Passed' : i === curIdx ? 'Working on this' : 'Not started' };
+        if (p) { n.note = p.done + ' of ' + p.total + ' tasks done'; n.ring = p; }
+        return n;
+      });
+      Diagrams.flow($('steps'), nodes, { link: dlink, animate: !progress });
+    }
+    if (gates.length && window.Diagrams) steps(null);
+    if (window.Diagrams) {
+      Diagrams.flow($('flow'), BRIEF_FLOW, { link: dlink, loop: 'the next ready brief' });
+      var order = GROUPS[0][1].filter(function (n) { return by[n]; });
+      Diagrams.flow($('path'), order.map(function (n) { return { title: n, note: NOTE[n], href: 'shelf:' + n }; }), { link: dlink });
+    }
     // Task status has one home, Mentat's tables. A founder may read them; if that fails the page still stands.
     sb.schema('work').from('items').select('title,status,kind,fields').is('archived_at', null).eq('kind', 'task').limit(1000).then(function (r) {
       if (r.error || !r.data || !$('steps')) return;
-      var by = {}; r.data.forEach(function (t) { var g = t.fields && t.fields.gate; if (g && t.status !== 'dropped') (by[g] = by[g] || []).push(t); });
-      $('steps').querySelectorAll('.step').forEach(function (el) {
-        var ts = by[el.getAttribute('data-gate')] || []; if (!ts.length) return;
-        var done = ts.filter(function (t) { return t.status === 'done'; }).length, doing = ts.some(function (t) { return t.status === 'doing' || t.status === 'waiting'; });
-        el.querySelector('.note').textContent = done + ' of ' + ts.length + ' tasks done';
-        if (doing && !el.classList.contains('passed')) { el.classList.add('doing'); var p = el.querySelector('.pill'); p.className = 'pill doing'; p.textContent = 'In progress'; }
-      });
+      var prog = {}, by_ = {}; r.data.forEach(function (t) { var g = t.fields && t.fields.gate; if (g && t.status !== 'dropped') (by_[g] = by_[g] || []).push(t); });
+      Object.keys(by_).forEach(function (g) { var ts = by_[g]; prog[g] = { done: ts.filter(function (t) { return t.status === 'done'; }).length, total: ts.length }; });
+      if (gates.length && window.Diagrams) steps(prog);
       var mine = r.data.filter(function (t) { return t.status === 'waiting'; });
-      if (mine.length) $('waiting').innerHTML = '<h2>Waiting on you</h2><div class="card rows">' + mine.slice(0, 10).map(function (t) { return '<a><b>' + esc(t.title) + '</b></a>'; }).join('') + '</div>';
+      if (mine.length) $('waiting').innerHTML = '<h3>Waiting on you</h3><div class="card rows">' + mine.slice(0, 10).map(function (t) { return '<a><b>' + esc(t.title) + '</b></a>'; }).join('') + '</div>';
     });
   }
   function shelf(name) {
     var s = shelves().filter(function (x) { return x.name === name; })[0];
     if (!s) return missing();
     rail(name);
-    $('view').innerHTML = '<h1>' + esc(name) + '</h1><div class="grid">' + s.pages.map(function (p) { return '<a class="card" href="' + link(p.path) + '"><h3>' + esc(p.title) + '</h3><p>' + esc(p.summary) + '</p><p class="note">changed ' + esc(when(p.changed_at)) + '</p></a>'; }).join('') + '</div>';
+    $('view').innerHTML = '<h1>' + esc(name) + '</h1>' + (NOTE[name] ? '<p class="lead">' + esc(NOTE[name]) + '</p>' : '') + '<div class="grid">' + s.pages.map(function (p) { return '<a class="card" href="' + link(p.path) + '"><h3>' + esc(p.title) + '</h3><p>' + esc(p.summary) + '</p><p class="note">changed ' + esc(when(p.changed_at)) + '</p></a>'; }).join('') + '</div>';
   }
   function page(path, frag) {
     $('view').innerHTML = '<p class="note">Loading…</p>';
@@ -133,6 +196,7 @@
       var r = render(p);
       $('view').innerHTML = '<div class="bar"><a class="meta" href="#/shelf/' + encodeURIComponent(p.shelf) + '">' + esc(p.shelf) + '</a><span class="meta">›</span><span class="meta">' + esc(p.path) + '</span><span class="meta">· changed ' + esc(when(p.changed_at)) + '</span></div>' +
         '<div class="doc"><article class="card">' + r.html + '</article>' + (r.toc.length > 2 ? '<aside class="toc"><div class="lab">On this page</div>' + r.toc.map(function (t) { return '<a class="l' + t.n + '" href="' + link(p.path, t.id) + '">' + esc(t.t) + '</a>'; }).join('') + '</aside>' : '') + '</div>';
+      if (window.Diagrams) Diagrams.enhance($('view').querySelector('article'), { link: dlink });
       document.title = p.title + ' · Irulan';
       var el = frag && document.getElementById(frag); if (el) el.scrollIntoView(); else window.scrollTo(0, 0);
     }).catch(fail);
@@ -150,17 +214,18 @@
     var site = state.index.site || {}, ms = site.measurements || [];
     var h = '<h1>Benchmarks</h1>' + stamp();
     (site.gates || []).forEach(function (g) {
-      h += '<div class="card" style="margin:12px 0"><div class="bar" style="margin:0"><h2 style="margin:0">' + esc(g.gate) + ' · ' + esc(g.step) + '</h2><span class="sp"></span>' + pill(g.status) + '</div><p><strong>Target.</strong> ' + esc(g.numbers) + '</p><p><strong>Your check.</strong> ' + esc(g.check) + '</p>';
+      h += '<div class="card gate-card"><div class="bar flush"><h2>' + esc(g.gate) + ' · ' + esc(g.step) + '</h2><span class="sp"></span>' + pill(g.status) + '</div><p><strong>Target.</strong> ' + esc(g.numbers) + '</p><p><strong>Your check.</strong> ' + esc(g.check) + '</p>';
       var mine = ms.filter(function (m) { return m.gate === g.gate; });
       if (!mine.length) { h += '<p class="note">Nothing measured yet.</p></div>'; return; }
       var groups = {}, order = [];
       mine.forEach(function (m) { var k = m.metric + '|' + (m.machine || ''); if (!groups[k]) { groups[k] = []; order.push(k); } groups[k].push(m); });
       h += '<div class="scroll"><table><thead><tr><th>What</th><th>Machine</th><th>Target</th><th>Latest</th><th>Met</th><th>History</th><th>Brief</th></tr></thead><tbody>';
       order.forEach(function (k) { var rows = groups[k], last = rows[rows.length - 1], ok = String(last.ok || '').toLowerCase();
-        h += '<tr><td>' + esc(last.metric) + '</td><td>' + esc(last.machine) + '</td><td>' + esc(last.target) + '</td><td><strong>' + esc(last.value) + ' ' + esc(last.unit) + '</strong><div class="note">' + esc(last.date) + '</div></td><td><span class="pill ' + (ok === 'yes' || ok === 'no' ? ok : '') + '">' + ({ yes: 'Met', no: 'Missed' }[ok] || '?') + '</span></td><td class="note">' + esc(rows.slice(-8).map(function (r) { return r.value; }).join(' → ')) + '</td><td>' + esc(last.brief) + '</td></tr>'; });
+        h += '<tr><td>' + esc(last.metric) + '</td><td>' + esc(last.machine) + '</td><td>' + esc(last.target) + '</td><td><strong>' + esc(last.value) + ' ' + esc(last.unit) + '</strong><div class="note">' + esc(last.date) + '</div></td><td><span class="pill ' + (ok === 'yes' || ok === 'no' ? ok : '') + '">' + ({ yes: 'Met', no: 'Missed' }[ok] || '?') + '</span></td><td class="note hist" data-v="' + esc(rows.slice(-8).map(function (r) { return r.value; }).join(',')) + '" data-t="' + esc(String(last.target || '').replace(/[^0-9.\-]/g, '')) + '">' + esc(rows.slice(-8).map(function (r) { return r.value; }).join(' → ')) + '</td><td>' + esc(last.brief) + '</td></tr>'; });
       h += '</tbody></table></div></div>';
     });
     $('view').innerHTML = h;
+    if (window.Diagrams) $('view').querySelectorAll('td.hist').forEach(function (td) { var sp = Diagrams.spark(td.getAttribute('data-v').split(','), parseFloat(td.getAttribute('data-t'))); if (sp) { td.textContent = ''; td.appendChild(sp); td.title = td.getAttribute('data-v').split(',').join(' → '); } });
   }
   function missing() { rail(null); $('view').innerHTML = '<h1>No such page</h1><p>It may be one of the pages kept only on the Mac mini (station set-up and agent rules are not published online).</p>'; }
   function fail(e) {
