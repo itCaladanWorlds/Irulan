@@ -15,19 +15,22 @@
   function link(path, frag) { return '#/p/' + path.split('/').map(encodeURIComponent).join('/') + (frag ? '?h=' + encodeURIComponent(frag) : ''); }
   function slug(s) { return s.toLowerCase().replace(/<[^>]+>/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); }
 
-  // What each shelf is for, and the order to read them in. Mirrors SHELVES in the plan's irulan.py.
+  // What each shelf is for, and where it sits in time. Mirrors SHELVES in the plan's irulan.py.
+  // Now is being built; Done and Built are facts; Planned is intent, not fact; the rest are reference.
   var NOTE = {
-    'Vision': 'Why Ix exists, the plan on one page, and how to start.',
-    'Now': 'The one goal being built, its gates, and the briefs for it.',
-    'Record': 'What each finished brief built, decided and measured.',
-    'As built': 'How each system works today. Written by the brief that built it.',
-    'Decisions': 'Every decision that binds the work.',
-    'Map': 'What has to exist in the end. Reference until a step needs it.',
-    'Research': 'Dossiers written by research agents. Proposals, not decisions.',
-    'Rules for agents': 'What every agent reads.',
-    'Older tasks': 'The parked earlier backlog, kept as a reference.'
+    'Now': 'What is being built at this moment: the goal, the gates, and only the briefs of the current step.',
+    'Done': 'What has happened, written after the fact: one record per finished brief, lessons, the changelog.',
+    'Built': 'How each system that exists works today. Empty until the first system is built.',
+    'Planned': 'What is meant to happen, not what has: briefs for later steps, the roadmap, the architecture, the vision.',
+    'Decisions': 'Every decision and specification that binds the work, each dated.',
+    'Research': 'Studies and options. Inputs to decisions, not decisions or plans.',
+    'Agent rules': 'What every agent reads.',
+    'Archive': 'No longer current: the parked earlier backlog and dated reviews of the plan.'
   };
-  var GROUPS = [['Read in this order', ['Vision', 'Now', 'Record', 'As built']], ['Look things up', ['Decisions', 'Map', 'Research', 'Rules for agents', 'Older tasks']]];
+  var WHEN = { 'Now': 'Now', 'Done': 'Done', 'Built': 'Done', 'Planned': 'Planned' };
+  function whenOf(shelf) { return WHEN[shelf] || 'Reference'; }
+  function badge(shelf) { var w = whenOf(shelf); return '<span class="when ' + w.toLowerCase() + '">' + w + '</span>'; }
+  var GROUPS = [['Timeline', ['Now', 'Done', 'Built', 'Planned']], ['Reference', ['Decisions', 'Research', 'Agent rules', 'Archive']]];
   function dlink(h) { if (h.indexOf('shelf:') === 0) return '#/shelf/' + encodeURIComponent(h.slice(6)); return state.index && known(h) ? link(h) : null; }
 
   /* ---------- sign-in ---------- */
@@ -107,10 +110,10 @@
       '<a class="it' + (on === 'home' ? ' on' : '') + '" href="#/">' + ico(ICON.home) + 'Home</a><a class="it' + (on === 'bench' ? ' on' : '') + '" href="#/bench">' + ico(ICON.bench) + 'Benchmarks</a>';
     var used = {};
     GROUPS.forEach(function (g) {
-      var rows = g[1].filter(function (n) { return by[n]; });
+      var rows = g[1].filter(function (n) { return by[n] || g[0] === 'Timeline'; });
       if (!rows.length) return;
       h += '<div class="lab">' + esc(g[0]) + '</div>';
-      rows.forEach(function (n) { used[n] = 1; h += '<a class="it' + (on === n ? ' on' : '') + '" href="#/shelf/' + encodeURIComponent(n) + '" title="' + esc(NOTE[n] || '') + '"><i class="dot' + hue(n) + '"></i>' + esc(n) + '<span>' + by[n].pages.length + '</span></a>'; });
+      rows.forEach(function (n) { used[n] = 1; h += '<a class="it' + (on === n ? ' on' : '') + '" href="#/shelf/' + encodeURIComponent(n) + '" title="' + esc(NOTE[n] || '') + '"><i class="dot' + hue(n) + '"></i>' + esc(n) + '<span>' + (by[n] ? by[n].pages.length : 0) + '</span></a>'; });
     });
     var rest = shelves().filter(function (x) { return !used[x.name]; });
     if (rest.length) { h += '<div class="sep"></div>'; rest.forEach(function (x) { h += '<a class="it' + (on === x.name ? ' on' : '') + '" href="#/shelf/' + encodeURIComponent(x.name) + '"><i class="dot' + hue(x.name) + '"></i>' + esc(x.name) + '<span>' + x.pages.length + '</span></a>'; }); }
@@ -120,7 +123,7 @@
     $('out').addEventListener('click', function () { sb.auth.signOut().then(function () { location.hash = ''; showGate('You are signed out.'); }); });
   }
   function pill(status) { var s = (status || '').toLowerCase(); var c = s.indexOf('passed') === 0 ? 'passed' : s.indexOf('in progress') === 0 ? 'doing' : ''; return '<span class="pill ' + c + '">' + esc(status) + '</span>'; }
-  function stamp() { var s = state.index.site || {}; return '<p class="stamp">Read-only copy, published from the Mac mini ' + esc(when(s.pushed_at) || 'never') + '. Editing happens on the Mac mini.</p>'; }
+  function stamp() { var s = state.index.site || {}; return '<p class="stamp">A copy of the files on the Mac mini, published ' + esc(when(s.pushed_at) || 'never') + '. Edit and Ask Claude on any page send the change to the Mac mini, which saves it and republishes.</p>'; }
 
   var BRIEF_FLOW = [
     { title: 'Brief', note: 'One task, one goal, written in advance.', who: 'agent', href: 'tasks/alpha/README.md' },
@@ -151,7 +154,7 @@
     h += '<div id="flow"></div>';
 
     var by = {}; shelves().forEach(function (x) { by[x.name] = x; });
-    h += secHead('Where to read', 'The shelves are in the left column. Read the first four in order; the rest are for looking things up.');
+    h += secHead('Where things sit in time', 'Every page sits on one shelf of the timeline. <b>Now</b> is what is being built. <b>Done</b> and <b>Built</b> are facts: what happened and what exists. <b>Planned</b> is intent, not fact. The rest is reference: decisions, research, rules and the archive. A brief moves from Planned to Now when its step starts, and to Done when its record is written.');
     h += '<div id="path"></div>';
     var ref = GROUPS[1][1].filter(function (n) { return by[n]; });
     if (ref.length) h += '<div class="grid">' + ref.map(function (n) { return '<a class="card" href="#/shelf/' + encodeURIComponent(n) + '">' + tag(n) + '<p>' + esc(NOTE[n] || '') + '</p><p class="note">' + by[n].pages.length + ' page' + (by[n].pages.length === 1 ? '' : 's') + '</p></a>'; }).join('') + '</div>';
@@ -175,8 +178,8 @@
     if (gates.length && window.Diagrams) steps(null);
     if (window.Diagrams) {
       Diagrams.flow($('flow'), BRIEF_FLOW, { link: dlink, loop: 'the next ready brief' });
-      var order = GROUPS[0][1].filter(function (n) { return by[n]; });
-      Diagrams.flow($('path'), order.map(function (n) { return { title: n, note: NOTE[n], href: 'shelf:' + n }; }), { link: dlink });
+      var order = ['Done', 'Built', 'Now', 'Planned'];
+      Diagrams.flow($('path'), order.map(function (n) { return { title: n, note: NOTE[n] + (by[n] ? '' : ' Nothing here yet.'), href: by[n] ? 'shelf:' + n : null, who: n === 'Now' ? 'doing' : n === 'Planned' ? 'later' : 'passed' }; }), { link: dlink });
     }
     // Task status has one home, Mentat's tables. A founder may read them; if that fails the page still stands.
     sb.schema('work').from('items').select('title,status,kind,fields').is('archived_at', null).eq('kind', 'task').limit(1000).then(function (r) {
@@ -190,9 +193,10 @@
   }
   function shelf(name) {
     var s = shelves().filter(function (x) { return x.name === name; })[0];
+    if (!s && NOTE[name]) s = { name: name, pages: [] };
     if (!s) return missing();
     rail(name);
-    $('view').innerHTML = '<h1><i class="dot big' + hue(name) + '"></i>' + esc(name) + '</h1>' + (NOTE[name] ? '<p class="lead">' + esc(NOTE[name]) + '</p>' : '') + '<div class="grid">' + s.pages.map(function (p) { return '<a class="card" href="' + link(p.path) + '"><h3>' + esc(p.title) + '</h3><p>' + esc(p.summary) + '</p><p class="note">changed ' + esc(when(p.changed_at)) + '</p></a>'; }).join('') + '</div>';
+    $('view').innerHTML = '<h1><i class="dot big' + hue(name) + '"></i>' + esc(name) + ' ' + badge(name) + '</h1>' + (NOTE[name] ? '<p class="lead">' + esc(NOTE[name]) + '</p>' : '') + (s.pages.length ? '' : '<p class="note">Nothing here yet.</p>') + '<div class="grid">' + s.pages.map(function (p) { return '<a class="card" href="' + link(p.path) + '"><h3>' + esc(p.title) + '</h3><p>' + esc(p.summary) + '</p><p class="note">changed ' + esc(when(p.changed_at)) + '</p></a>'; }).join('') + '</div>';
   }
   function page(path, frag) {
     $('view').innerHTML = '<p class="note">Loading…</p>';
@@ -200,12 +204,106 @@
       if (!p) return missing();
       rail(p.shelf);
       var r = render(p);
-      $('view').innerHTML = '<div class="bar"><a class="meta" href="#/shelf/' + encodeURIComponent(p.shelf) + '">' + tag(p.shelf) + '</a><span class="meta">›</span><span class="meta">' + esc(p.path) + '</span><span class="meta">· changed ' + esc(when(p.changed_at)) + '</span></div>' +
-        '<div class="doc"><article class="card">' + r.html + '</article>' + (r.toc.length > 2 ? '<aside class="toc"><div class="lab">On this page</div>' + r.toc.map(function (t) { return '<a class="l' + t.n + '" href="' + link(p.path, t.id) + '">' + esc(t.t) + '</a>'; }).join('') + '</aside>' : '') + '</div>';
+      $('view').innerHTML = '<div class="bar"><a class="meta" href="#/shelf/' + encodeURIComponent(p.shelf) + '">' + tag(p.shelf) + '</a><span class="meta">›</span><span class="meta">' + esc(p.path) + '</span><span class="meta">· changed ' + esc(when(p.changed_at)) + '</span><span class="sp"></span>' + badge(p.shelf) +
+        '<button class="btn q" id="b-ask" title="Ask Claude to change this page or add a diagram">Ask Claude</button><button class="btn" id="b-edit">Edit</button></div>' +
+        '<div id="reqs"></div><div id="tool"></div>' +
+        '<div class="doc" id="doc"><article class="card">' + r.html + '</article>' + (r.toc.length > 2 ? '<aside class="toc"><div class="lab">On this page</div>' + r.toc.map(function (t) { return '<a class="l' + t.n + '" href="' + link(p.path, t.id) + '">' + esc(t.t) + '</a>'; }).join('') + '</aside>' : '') + '</div>';
       if (window.Diagrams) Diagrams.enhance($('view').querySelector('article'), { link: dlink });
       document.title = p.title + ' · Irulan';
+      tools(p, r.toc);
       var el = frag && document.getElementById(frag); if (el) el.scrollIntoView(); else window.scrollTo(0, 0);
     }).catch(fail);
+  }
+
+  /* ---------- edit and ask: requests the Mac mini applies to the file, then republishes ---------- */
+  var SAY = { waiting: 'Waiting for the Mac mini', working: 'Claude is working on it', proposed: 'Ready for you to review', accepted: 'Accepted; saving on the Mac mini', applied: 'Saved', refused: 'Not changed', cancelled: 'Discarded' };
+  function tools(p, toc) {
+    var here = location.hash, open = {}, poll = 0, reviewing = null;
+    function closeTool() { $('tool').innerHTML = ''; $('doc').hidden = false; }
+    function err(e) { var m = (e && e.message) || String(e); $('tool-err') ? ($('tool-err').textContent = m) : alert(m); }
+    $('b-edit').addEventListener('click', function () {
+      $('doc').hidden = true;
+      $('tool').innerHTML = '<div class="card tool"><div class="bar flush"><b>Edit this page</b><span class="sp"></span><span class="note">Markdown. Saved to the file on the Mac mini, then republished.</span></div>' +
+        '<textarea id="t-body" spellcheck="true"></textarea><p class="note err" id="tool-err"></p><div class="bar flush"><button class="btn" id="t-save">Save</button><button class="btn q" id="t-cancel">Cancel</button></div></div>';
+      $('t-body').value = p.body; $('t-body').focus();
+      $('t-cancel').addEventListener('click', closeTool);
+      $('t-save').addEventListener('click', function () {
+        $('t-save').disabled = true;
+        rpc('irulan_request', { kind: 'edit', path: p.path, base_changed_at: p.changed_at, body: $('t-body').value }).then(function () { closeTool(); refresh(); }).catch(function (e) { $('t-save').disabled = false; err(e); });
+      });
+    });
+    $('b-ask').addEventListener('click', function () {
+      $('tool').innerHTML = '<div class="card tool"><div class="bar flush"><b>Ask Claude</b><span class="sp"></span><span class="note">Claude proposes a change; nothing is saved until you accept it.</span></div>' +
+        '<textarea id="t-prompt" class="short" placeholder="What should change? For example: turn the steps into a flow diagram, or add a bar chart of these numbers."></textarea>' +
+        '<div class="bar flush"><label class="note" for="t-focus">About</label><select id="t-focus"><option value="">The whole page</option>' + toc.map(function (t) { return '<option value="' + esc((t.n === 2 ? '## ' : '### ') + t.t) + '">' + esc(t.t) + '</option>'; }).join('') + '</select></div>' +
+        '<p class="note err" id="tool-err"></p><div class="bar flush"><button class="btn" id="t-send">Send to Claude</button><button class="btn q" id="t-cancel">Cancel</button></div></div>';
+      $('t-prompt').focus();
+      $('t-cancel').addEventListener('click', closeTool);
+      $('t-send').addEventListener('click', function () {
+        if (!$('t-prompt').value.trim()) return err('Say what you want changed.');
+        $('t-send').disabled = true;
+        rpc('irulan_request', { kind: 'ask', path: p.path, base_changed_at: p.changed_at, prompt: $('t-prompt').value, focus: $('t-focus').value || null }).then(function () { closeTool(); refresh(); }).catch(function (e) { $('t-send').disabled = false; err(e); });
+      });
+    });
+    function refresh() {
+      clearTimeout(poll);
+      if (location.hash !== here || !$('reqs')) return;
+      rpc('irulan_requests', { path: p.path, lim: 10 }).then(function (rs) {
+        if (location.hash !== here || !$('reqs')) return;
+        var recent = Date.now() - 15 * 60000, landed = false;
+        rs.forEach(function (x) { if (open[x.id] && x.status === 'applied') landed = true; open[x.id] = /waiting|working|proposed|accepted/.test(x.status); });
+        if (landed) { return rpc('irulan_index').then(function (idx) { state.index = idx; route(); }); }
+        var show = rs.filter(function (x) { return open[x.id] || (x.status !== 'cancelled' && new Date(x.updated_at) > recent); });
+        $('reqs').innerHTML = show.length ? '<div class="card rows reqs">' + show.map(row).join('') + '</div>' : '';
+        $('reqs').querySelectorAll('[data-act]').forEach(function (b) { b.addEventListener('click', function () { act(b.getAttribute('data-act'), +b.getAttribute('data-id'), rs); }); });
+        if (reviewing) { var x = rs.filter(function (y) { return y.id === reviewing; })[0]; if (x && x.status === 'proposed') review(x); else reviewing = null; }
+        if (rs.some(function (x) { return open[x.id] && x.status !== 'proposed'; })) poll = setTimeout(refresh, 4000);
+      }).catch(function () { poll = setTimeout(refresh, 15000); });
+    }
+    function row(x) {
+      var what = x.kind === 'edit' ? 'Your edit' : '“' + esc(x.prompt) + '”';
+      var btns = x.status === 'proposed' ? '<button class="btn" data-act="review" data-id="' + x.id + '">Review</button>' : x.status === 'waiting' ? '<button class="btn q" data-act="withdraw" data-id="' + x.id + '">Withdraw</button>' : '';
+      var busy = /waiting|working|accepted/.test(x.status) ? '<i class="spin"></i>' : '';
+      return '<div class="req ' + x.status + '"><div class="req-h"><b>' + what + '</b><span class="st">' + busy + esc(SAY[x.status] || x.status) + '</span>' + btns + '</div>' + (x.note ? '<span class="s">' + esc(x.note) + '</span>' : '') + '</div>';
+    }
+    function act(a, id, rs) {
+      if (a === 'review') { reviewing = id; return review(rs.filter(function (y) { return y.id === id; })[0]); }
+      if (a === 'withdraw' || a === 'discard') { return rpc('irulan_decide', { id: id, accept: false }).then(function () { reviewing = null; closeTool(); refresh(); }).catch(err); }
+      if (a === 'accept') { return rpc('irulan_decide', { id: id, accept: true }).then(function () { reviewing = null; closeTool(); refresh(); }).catch(err); }
+    }
+    function review(x) {
+      $('doc').hidden = true;
+      var pv = render({ path: p.path, body: x.proposal });
+      $('tool').innerHTML = '<div class="card tool"><div class="bar flush"><b>Claude’s change</b><span class="sp"></span><button class="btn q" id="v-diff" aria-pressed="true">Changes</button><button class="btn q" id="v-prev" aria-pressed="false">Preview</button></div>' +
+        (x.note ? '<p>' + esc(x.note) + '</p>' : '') + '<div id="v-body">' + diff(p.body, x.proposal) + '</div><div id="v-preview" hidden><article class="card inset">' + pv.html + '</article></div>' +
+        '<p class="note err" id="tool-err"></p><div class="bar flush"><button class="btn" data-act="accept" data-id="' + x.id + '">Accept and save</button><button class="btn q" data-act="discard" data-id="' + x.id + '">Discard</button><button class="btn q" id="v-close">Close</button></div></div>';
+      if (window.Diagrams) Diagrams.enhance($('v-preview').querySelector('article'), { link: dlink });
+      $('tool').querySelectorAll('[data-act]').forEach(function (b) { b.addEventListener('click', function () { act(b.getAttribute('data-act'), x.id, [x]); }); });
+      $('v-close').addEventListener('click', function () { reviewing = null; closeTool(); });
+      function view(prev) { $('v-preview').hidden = !prev; $('v-body').hidden = prev; $('v-prev').setAttribute('aria-pressed', prev); $('v-diff').setAttribute('aria-pressed', !prev); }
+      $('v-diff').addEventListener('click', function () { view(false); }); $('v-prev').addEventListener('click', function () { view(true); });
+    }
+    refresh();
+  }
+  // Line-by-line differences, unchanged runs folded to two lines of context.
+  function diff(a, b) {
+    var x = a.split('\n'), y = b.split('\n'), n = x.length, m = y.length;
+    if (n * m > 4e6) return '<p class="note">This page is too long to compare here; use Preview.</p>';
+    var L = []; for (var i = 0; i <= n; i++) L.push(new Uint32Array(m + 1));
+    for (i = n - 1; i >= 0; i--) for (var j = m - 1; j >= 0; j--) L[i][j] = x[i] === y[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+    var ops = []; i = 0; j = 0;
+    while (i < n || j < m) {
+      if (i < n && j < m && x[i] === y[j]) { ops.push([' ', x[i]]); i++; j++; }
+      else if (j < m && (i >= n || L[i][j + 1] >= L[i + 1][j])) { ops.push(['+', y[j]]); j++; }
+      else { ops.push(['-', x[i]]); i++; }
+    }
+    var keep = ops.map(function (o, k) { if (o[0] !== ' ') return true; for (var d = -2; d <= 2; d++) { var q = ops[k + d]; if (q && q[0] !== ' ') return true; } return false; });
+    var h = '', gap = false;
+    ops.forEach(function (o, k) {
+      if (!keep[k]) { if (!gap) h += '<div class="df gap">⋯</div>'; gap = true; return; }
+      gap = false; h += '<div class="df ' + (o[0] === '+' ? 'add' : o[0] === '-' ? 'del' : '') + '"><i>' + (o[0] === ' ' ? '' : o[0]) + '</i>' + (esc(o[1]) || ' ') + '</div>';
+    });
+    return '<div class="diff">' + h + '</div>';
   }
   function results(q) {
     rail(null); $('q').value = q;

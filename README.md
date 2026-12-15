@@ -4,10 +4,11 @@ The viewer for the Ix wiki. This repository holds the viewer's code only: there 
 
 - **How it works.** The page asks you to sign in with an emailed code. Pages are then read from the database, which returns them only to a signed-in founder. The check is in the database, not in this code.
 - **The two values in `app.js`** (the project address and its publishable key) are public by design, the same as in Mentat's repository. Without a signed-in founder the database returns nothing.
-- **Editing** happens on the Mac mini, in the local Irulan. This online copy is read-only and is refreshed by `tools/studio/irulan/publish.py` in the plan folder.
+- **Shelves follow the timeline:** Now (being built), Done and Built (facts), Planned (intent, not fact), then Decisions, Research, Agent rules and Archive as reference. Each page shows a Now, Done, Planned or Reference badge. The shelf names come from `SHELVES` in the plan's `irulan.py`; `NOTE`, `WHEN` and `GROUPS` at the top of `app.js` mirror them.
+- **Edit and Ask Claude.** Every page has both buttons. Neither writes anything itself: each saves a request in the database (`patch-12-irulan-requests.sql` in the plan folder), and `tools/studio/irulan/requests.py` on the Mac mini applies it to the file and republishes. An edit is applied as sent. A request to Claude comes back as a proposal, shown as changes and as a preview; nothing is saved until a founder presses Accept. A change is refused if the page changed on the Mac mini after it was opened.
 - **Not published online:** pages about how the station is set up and secured, and the rules agents follow.
 
-- **Look.** Tokens, app mark, top bar, rail and sign-in card follow the "Shared shell" rules in the control room's README (`itCaladanWorlds/Brain`), the same as Mentat. Each shelf keeps one series colour, by shelf order. The page's security policy blocks `style="…"` attributes, so styling goes in `style.css` as classes. Raise `?v=` on every link in `index.html` when a script or stylesheet changes.
+- **Look.** Tokens, app mark, top bar, rail and sign-in card follow the "Shared shell" rules in the control room's README (`itCaladanWorlds/Brain`), the same as Mentat. Each shelf keeps one series colour, by shelf order; the timeline badge uses accent (Now), good (Done) and series 5 (Planned). The page's security policy blocks `style="…"` attributes, so styling goes in `style.css` as classes. Raise `?v=` on every link in `index.html` when a script or stylesheet changes.
 
 Never commit wiki pages, keys or data to this repository.
 
