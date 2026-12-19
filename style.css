@@ -94,3 +94,21 @@ h1 .when{font-size:13px;margin-left:6px}
 .df.add{background:color-mix(in srgb,var(--good) 14%,transparent)}.df.del{background:color-mix(in srgb,var(--bad) 12%,transparent);text-decoration:line-through;text-decoration-color:color-mix(in srgb,var(--bad) 50%,transparent)}
 .df.gap{color:var(--muted);text-align:center;padding:2px}
 .inset{box-shadow:none;border:1px solid var(--line)}
+
+/* Steps: one fold-out section per step, one row per task with a status tag. */
+.steplist{display:flex;flex-direction:column;gap:10px;margin:12px 0}
+.stepsec{padding:0;overflow:hidden}.stepsec summary{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:14px 16px;cursor:pointer;list-style:none}
+.stepsec summary::-webkit-details-marker{display:none}.stepsec summary:before{content:"";width:7px;height:7px;border-right:1.5px solid var(--muted);border-bottom:1.5px solid var(--muted);transform:rotate(-45deg);transition:transform 150ms var(--ease);flex:none;margin-right:2px}
+.stepsec[open] summary:before{transform:rotate(45deg)}.stepsec[open] summary{border-bottom:1px solid var(--line)}.stepsec summary:hover{background:var(--raised)}
+.stepsec .sn{font-size:12px;color:var(--muted);font-weight:600}.stepsec summary b{font-weight:600;font-size:15px}.stepsec .cnt{margin-left:auto;font-size:13px;color:var(--ink2)}.stepsec .cnt b{color:var(--ink)}
+.trow{display:grid;grid-template-columns:44px minmax(0,1fr) auto;justify-items:start;gap:2px 12px;align-items:center;padding:10px 16px;border-bottom:1px solid var(--line);color:var(--ink)}.trow:last-child{border:0}
+a.trow:hover{background:var(--raised);text-decoration:none}
+.trow .id{font-size:12px;font-weight:600;color:var(--muted)}.trow b{font-weight:500;font-size:14px}.trow .tagl{justify-self:end}.trow .s{grid-column:2/-1;font-size:12px;color:var(--muted)}
+.tagl{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;padding:2px 9px;border-radius:99px;white-space:nowrap;background:var(--tint);color:var(--ink2)}.tagl:before{content:"";width:7px;height:7px;border-radius:50%;border:1.5px solid currentColor}
+.tagl.done{color:var(--good);background:color-mix(in srgb,var(--good) 13%,transparent)}.tagl.done:before{background:currentColor}
+.tagl.doing{color:var(--accent);background:var(--accent-soft)}.tagl.doing:before{background:currentColor}
+.tagl.waiting{color:color-mix(in srgb,var(--warn) 75%,var(--ink));background:color-mix(in srgb,var(--warn) 16%,transparent)}.tagl.waiting:before{background:currentColor}
+.tagl.ready{color:var(--accent)}.tagl.todo{color:var(--muted)}
+.pad{padding:12px 16px;margin:0}
+@media(max-width:560px){.trow{grid-template-columns:36px minmax(0,1fr)}.trow .tagl{grid-column:2;justify-self:start}.stepsec .cnt{margin-left:0;width:100%}}
+h1{flex-wrap:wrap;gap:4px 10px}

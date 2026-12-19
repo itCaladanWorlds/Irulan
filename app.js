@@ -31,7 +31,7 @@
   function whenOf(shelf) { return WHEN[shelf] || 'Reference'; }
   function badge(shelf) { var w = whenOf(shelf); return '<span class="when ' + w.toLowerCase() + '">' + w + '</span>'; }
   var GROUPS = [['Timeline', ['Now', 'Done', 'Built', 'Planned']], ['Reference', ['Decisions', 'Research', 'Agent rules', 'Archive']]];
-  function dlink(h) { if (h.indexOf('shelf:') === 0) return '#/shelf/' + encodeURIComponent(h.slice(6)); return state.index && known(h) ? link(h) : null; }
+  function dlink(h) { if (h.indexOf('shelf:') === 0) return '#/shelf/' + encodeURIComponent(h.slice(6)); if (h.indexOf('step:') === 0) return '#/step/' + encodeURIComponent(h.slice(5)); return state.index && known(h) ? link(h) : null; }
 
   /* ---------- sign-in ---------- */
   function showGate(note) { $('app').hidden = true; $('gate').hidden = false; $('gate-note').textContent = note || ''; $('f-email').hidden = false; $('f-code').hidden = true; }
@@ -68,7 +68,7 @@
   function hue(name) { var i = -1; shelves().some(function (s, k) { if (s.name === name) { i = k; return true; } }); return i < 0 ? '' : ' c' + (i % 5 + 1); }
   function tag(name) { return '<span class="tag' + hue(name) + '">' + esc(name) + '</span>'; }
   function ico(d) { return '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="' + d + '" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>'; }
-  var ICON = { home: 'M3 8.5 8 4l5 4.5V13H3z', bench: 'M3.5 13V8M8 13V3.5M12.5 13V6' };
+  var ICON = { home: 'M3 8.5 8 4l5 4.5V13H3z', bench: 'M3.5 13V8M8 13V3.5M12.5 13V6', steps: 'M2.5 3.5h3v9h-3zM6.5 3.5h3v6h-3zM10.5 3.5h3v3h-3z' };
   function known(path) { return state.index.pages.some(function (p) { return p.path === path; }); }
 
   /* ---------- markdown ---------- */
@@ -109,7 +109,7 @@
   function rail(on) {
     var by = {}; shelves().forEach(function (x) { by[x.name] = x; });
     var h = '<a class="brand" href="#/"><img class="mark" src="icon.svg" alt="">Irulan</a>' +
-      '<a class="it' + (on === 'home' ? ' on' : '') + '" href="#/">' + ico(ICON.home) + 'Home</a><a class="it' + (on === 'bench' ? ' on' : '') + '" href="#/bench">' + ico(ICON.bench) + 'Benchmarks</a>';
+      '<a class="it' + (on === 'home' ? ' on' : '') + '" href="#/">' + ico(ICON.home) + 'Home</a><a class="it' + (on === 'steps' ? ' on' : '') + '" href="#/step" title="Every task of each step: done, being built, still to do">' + ico(ICON.steps) + 'Steps</a><a class="it' + (on === 'bench' ? ' on' : '') + '" href="#/bench">' + ico(ICON.bench) + 'Benchmarks</a>';
     var used = {};
     GROUPS.forEach(function (g) {
       var rows = g[1].filter(function (n) { return by[n] || g[0] === 'Timeline'; });
@@ -148,8 +148,8 @@
     var starts = [['docs/START.md', 'Start here', 'The first two weeks, in order.'], ['docs/00-plan.md', 'The plan on one page', 'Vision, map, now, and who does what.'], ['docs/records/DIGEST.md', 'What needs you', 'What agents finished and what waits for your approval.']].filter(function (x) { return known(x[0]); });
     if (starts.length) h += '<div class="start">' + starts.map(function (x, i) { return '<a class="card" href="' + link(x[0]) + '"><span class="n">' + (i + 1) + '</span><h3>' + esc(x[1]) + '</h3><p>' + esc(x[2]) + '</p></a>'; }).join('') + '</div>';
 
-    h += secHead('Where we are', 'Ix is built in six steps. Each ends in a gate: numbers a test can check, plus a short check only you can do. The steps run left to right.');
-    if (cur) h += '<div class="card focus"><div class="k">Working on · gate ' + esc(cur.gate) + '</div><div class="t">' + esc(cur.step) + '</div><div>' + esc(site.goal || '') + '</div><p class="note">Passes when you: ' + esc((cur.check || '').replace(/^./, function (c) { return c.toLowerCase(); })) + '.</p></div>';
+    h += secHead('Where we are', 'Ix is built in six steps. Each ends in a gate: numbers a test can check, plus a short check only you can do. The steps run left to right; open one to see its tasks.');
+    if (cur) h += '<div class="card focus"><div class="k">Working on · gate ' + esc(cur.gate) + '</div><div class="t">' + esc(cur.step) + '</div><div>' + esc(site.goal || '') + '</div><p class="note">Passes when you: ' + esc((cur.check || '').replace(/^./, function (c) { return c.toLowerCase(); })) + '.</p><p><a class="btn" href="#/step/' + encodeURIComponent(cur.gate) + '">See every task in this step</a></p></div>';
     h += '<div id="steps"></div><div id="waiting"></div>';
 
     h += secHead('How the work flows', 'Every task is a brief. An agent takes the next ready brief, builds it, a different model reviews it, and it waits for you. When a step passes its gate, the architect revises the plan from the records and writes the next briefs.');
@@ -171,7 +171,7 @@
     function steps(progress) {
       var nodes = gates.map(function (g, i) {
         var passed = (g.status || '').toLowerCase().indexOf('passed') === 0, p = progress && progress[g.gate];
-        var n = { tag: g.gate, title: g.step, href: 'docs/SCOREBOARD.md', who: passed ? 'passed' : i === curIdx ? 'doing' : 'later', note: passed ? 'Passed' : i === curIdx ? 'Working on this' : 'Not started' };
+        var n = { tag: g.gate, title: g.step, href: 'step:' + g.gate, who: passed ? 'passed' : i === curIdx ? 'doing' : 'later', note: passed ? 'Passed' : i === curIdx ? 'Working on this' : 'Not started' };
         if (p) { n.note = p.done + ' of ' + p.total + ' tasks done'; n.ring = p; }
         return n;
       });
@@ -193,6 +193,65 @@
       if (mine.length) $('waiting').innerHTML = '<h3>Waiting on you</h3><div class="card rows">' + mine.slice(0, 10).map(function (t) { return '<a><b>' + esc(t.title) + '</b></a>'; }).join('') + '</div>';
     });
   }
+  /* ---------- steps: every task of each step, as a list ----------
+     Task status has one home, Mentat's tables (work.items, work.deps). This page only reads them and shows a tag per task. */
+  var TAG = { doing: ['Being built', 'doing'], waiting: ['Waiting on you', 'waiting'], ready: ['Ready to start', 'ready'], blocked: ['To do', 'todo'], done: ['Done', 'done'] };
+  var ORDER = { doing: 0, waiting: 1, ready: 2, blocked: 3, done: 4 };
+  function briefId(t) { var f = t.fields || {}; return f.plan_id || (/^([A-Z]\d+)\b/.exec(t.title || '') || [])[1] || ''; }
+  function idNum(id) { var m = /(\d+)/.exec(id || ''); return m ? +m[1] : 1e9; }
+  function pathFor(prefix) { if (!state.index) return null; var p = state.index.pages.filter(function (x) { return x.path.indexOf(prefix) === 0; })[0]; return p ? p.path : null; }
+  function day(t) { if (!t) return ''; var d = new Date(t); return isNaN(d) ? '' : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }); }
+  function stepNo(g) { return /^G(\d+)$/.test(g || '') ? 'Step ' + g.slice(1) : g; }
+
+  function stepView(want) {
+    rail('steps');
+    document.title = 'Steps · Irulan';
+    var site = state.index.site || {}, gates = site.gates || [];
+    var curIdx = -1; gates.forEach(function (g, i) { if (curIdx < 0 && (g.status || '').toLowerCase().indexOf('passed') !== 0) curIdx = i; });
+    var open = want || (gates[curIdx] || {}).gate;
+    var h = '<h1>Steps</h1><p class="sub">Every task of each step, with where it stands. Status comes from Mentat; open a task for its brief, or for its record once it is done.</p>';
+    h += '<div id="stepnote"><p class="note">Reading Mentat…</p></div><div class="steplist">';
+    gates.forEach(function (g, i) {
+      var passed = (g.status || '').toLowerCase().indexOf('passed') === 0;
+      h += '<details class="card stepsec" id="sec-' + esc(g.gate) + '"' + (g.gate === open ? ' open' : '') + '><summary><span class="sn">' + esc(stepNo(g.gate)) + '</span><b>' + esc(g.step) + '</b>' +
+        pill(passed ? 'Passed' : i === curIdx ? 'In progress' : 'Not started') + '<span class="cnt" data-g="' + esc(g.gate) + '"></span></summary><div class="tlist" data-rows="' + esc(g.gate) + '"></div></details>';
+    });
+    h += '</div>';
+    $('view').innerHTML = h;
+    var sec = want && document.getElementById('sec-' + want); if (sec && sec.scrollIntoView) sec.scrollIntoView({ block: 'start' });
+
+    Promise.all([
+      sb.schema('work').from('items').select('id,title,status,waiting_on,finished_on,fields').is('archived_at', null).eq('kind', 'task').limit(1000),
+      sb.schema('work').from('deps').select('from_id,to_id').limit(5000)
+    ]).then(function (rs) {
+      if (!$('stepnote')) return;
+      var ir = rs[0], dr = rs[1];
+      if (ir.error || !ir.data) { $('stepnote').innerHTML = '<p class="note err">Mentat could not be read just now' + (ir.error ? ' (' + esc(ir.error.message) + ')' : '') + '. Try again in a minute.</p>'; return; }
+      $('stepnote').innerHTML = '';
+      var all = ir.data.filter(function (t) { return t.status !== 'dropped'; }), byId = {};
+      all.forEach(function (t) { byId[t.id] = t; });
+      var waitsFor = {};
+      if (!dr.error && dr.data) dr.data.forEach(function (d) { var a = byId[d.from_id]; if (a && a.status !== 'done') (waitsFor[d.to_id] = waitsFor[d.to_id] || []).push(briefId(a)); });
+      function kind(t) { return t.status === 'done' ? 'done' : t.status === 'doing' ? 'doing' : t.status === 'waiting' ? 'waiting' : (waitsFor[t.id] || []).length ? 'blocked' : 'ready'; }
+      gates.forEach(function (g) {
+        var box = document.querySelector('[data-rows="' + g.gate + '"]'), cnt = document.querySelector('.cnt[data-g="' + g.gate + '"]');
+        var ts = all.filter(function (t) { return t.fields && t.fields.gate === g.gate; });
+        if (!ts.length) { box.innerHTML = '<p class="note pad">No tasks yet. They are written when the step before passes its gate.</p>'; return; }
+        ts.sort(function (a, b) { return (ORDER[kind(a)] - ORDER[kind(b)]) || idNum(briefId(a)) - idNum(briefId(b)); });
+        var n = { done: 0, doing: 0, waiting: 0 }; ts.forEach(function (t) { var k = kind(t); if (n[k] != null) n[k]++; });
+        cnt.innerHTML = '<b>' + n.done + '</b> of ' + ts.length + ' done' + (n.doing ? ' · ' + n.doing + ' being built' : '') + (n.waiting ? ' · ' + n.waiting + ' waiting on you' : '');
+        box.innerHTML = ts.map(function (t) {
+          var id = briefId(t), k = kind(t), tg = TAG[k];
+          var title = (t.title || '').replace(new RegExp('^' + id + '\\s+'), '');
+          var target = (k === 'done' && id && pathFor('docs/records/' + id + '.md')) || (id && pathFor('tasks/alpha/' + id + '-'));
+          var why = k === 'done' ? day(t.finished_on) : k === 'waiting' ? (t.waiting_on || '') : k === 'blocked' ? 'Starts after ' + (waitsFor[t.id] || []).sort(function (a, b) { return idNum(a) - idNum(b); }).join(', ') : '';
+          var inner = '<span class="id">' + esc(id) + '</span><b>' + esc(title) + '</b><span class="tagl ' + tg[1] + '">' + tg[0] + '</span>' + (why ? '<span class="s">' + esc(why) + '</span>' : '');
+          return target ? '<a class="trow" href="' + link(target) + '">' + inner + '</a>' : '<div class="trow">' + inner + '</div>';
+        }).join('');
+      });
+    }).catch(function (e) { if ($('stepnote')) $('stepnote').innerHTML = '<p class="note err">Mentat could not be read just now (' + esc((e && e.message) || e) + ').</p>'; });
+  }
+
   function shelf(name) {
     var s = shelves().filter(function (x) { return x.name === name; })[0];
     if (!s && NOTE[name]) s = { name: name, pages: [] };
@@ -349,6 +408,7 @@
     document.title = 'Irulan';
     if (!h) return home();
     if (h === 'bench') return bench();
+    if (h === 'step' || h.indexOf('step/') === 0) return stepView(decodeURIComponent(h.slice(5)));
     if (h === 'search') return results(params.q || '');
     if (h.indexOf('shelf/') === 0) return shelf(decodeURIComponent(h.slice(6)));
     if (h.indexOf('p/') === 0) return page(h.slice(2).split('/').map(decodeURIComponent).join('/'), params.h);
