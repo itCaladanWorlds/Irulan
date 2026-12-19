@@ -368,7 +368,7 @@
     $('view').innerHTML = '<div class="bar"><span class="meta crumb">' + crumb + '</span></div>' +
       (meta ? '<p class="gmeta">' + meta + '</p>' : '') + '<div id="reqs"></div><div id="tool"></div>' +
       '<div class="doc' + (side ? '' : ' one') + '" id="doc"><div class="gbody"><article class="' + (isRoot || isIndex ? 'lead' : 'card') + '">' + r.html + '</article>' + below + pn + '</div>' + (side ? '<aside class="toc gside">' + side + '</aside>' : '') + '</div>';
-    $('acts').innerHTML = badge('Wiki') + '<button class="btn q" id="b-ask" title="Ask Claude to change this page">Ask Claude</button><button class="btn" id="b-edit">Edit</button>';
+    $('acts').innerHTML = '<button class="btn q" id="b-ask" title="Ask Claude to change this page">Ask Claude</button><button class="btn" id="b-edit">Edit</button>';
     if (window.Diagrams) Diagrams.enhance($('view').querySelector('article'), { link: dlink });
     document.title = p.title + ' · Irulan';
     tools(p, r.toc);
