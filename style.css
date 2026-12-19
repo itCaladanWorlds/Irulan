@@ -131,7 +131,7 @@ h1{flex-wrap:wrap;gap:4px 10px}
 .gbody>*+*{margin-top:24px}.gbody>.glab+*{margin-top:10px}
 .doc article.lead{padding:4px 0 0;color:var(--ink)}.doc article.lead>p{color:var(--ink2);max-width:72ch}
 .glab{font-size:13px;font-weight:600;color:var(--muted);margin:0}
-.pn{display:flex;justify-content:space-between;align-items:center;gap:12px}.pn .btn{min-height:36px;padding:0 14px;max-width:48%;gap:6px;white-space:nowrap}.pn .btn span{min-width:0;overflow:hidden;text-overflow:ellipsis}.pn .btn:hover{background:var(--raised);filter:none}
+.pn{display:flex;justify-content:space-between;align-items:center;gap:12px}.pn .btn{min-height:36px;padding:0 14px;max-width:48%;gap:6px;white-space:nowrap}.pn .btn span{min-width:0;overflow:hidden;text-overflow:ellipsis}.pn .btn.pv{background:var(--tint);color:var(--ink)}.pn .btn.pv:hover{background:var(--line-strong);filter:none}.pn .btn.nx{margin-left:auto}
 .when.guide{color:var(--good);background:color-mix(in srgb,var(--good) 14%,transparent)}.when.guide:before{border-radius:2px}
 
 /* Home: Needs you first, then where we are, then what changed. */
@@ -167,3 +167,18 @@ h1{flex-wrap:wrap;gap:4px 10px}
 .seg2{display:inline-flex;gap:4px}.seg2 .btn{gap:6px}.seg2 .btn svg{flex:none}
 .shrows .meta .spill{margin:0}.shrows .meta{gap:10px}
 .shtools .sp{margin-left:auto}
+
+/* Phones: the side menu becomes a plain top bar with the name, and a bar of four tabs at the bottom (as in Mentat). */
+.tabs{display:none}
+@media(max-width:820px){
+.rail{overflow:visible;padding:10px 16px;position:static}.rail>:not(.brand){display:none!important}.brand{margin:0}
+.tabs{display:grid;grid-template-columns:repeat(4,1fr);position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--surface);border-top:1px solid var(--line);padding:6px 0 calc(6px + env(safe-area-inset-bottom))}
+.tabs a{display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 0;font-size:12px;font-weight:500;color:var(--muted)}.tabs a:hover{text-decoration:none}.tabs a.on{color:var(--accent)}.tabs svg{width:20px;height:20px}
+#view{padding-bottom:calc(96px + env(safe-area-inset-bottom))}
+.pill{white-space:normal}.gate-card .bar.flush{flex-wrap:wrap}.gate-card h2{font-size:18px}
+}
+.mrows a{grid-template-columns:auto minmax(0,1fr) auto;align-items:center}.mrows a .dot{margin-right:2px}.mrows a .s{grid-column:2/-1}
+.mwho{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:24px}
+@media(max-width:820px){.pn{flex-direction:column-reverse;align-items:stretch;gap:8px}.pn>span{display:none}.pn .btn{max-width:none;width:100%;min-height:44px;font-size:14px}.pn .btn.nx{margin-left:0}}
+.tag.plain:before{display:none}
+#view>.glab{margin:24px 0 8px}#view>h1+.glab{margin-top:8px}

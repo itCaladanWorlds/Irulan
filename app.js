@@ -82,10 +82,10 @@
   }
   /* A shelf keeps one colour everywhere (rail, cards, rows, breadcrumb): the five series colours, in shelf order. The Wiki has no dot in the rail, so it stays grey. */
   function hue(name) { if (name === 'Wiki') return ''; var i = -1; shelves().some(function (s, k) { if (s.name === name) { i = k; return true; } }); return i < 0 ? '' : ' c' + (i % 5 + 1); }
-  function tag(name) { return '<span class="tag' + hue(name) + '">' + esc(name) + '</span>'; }
+  function tag(name) { var c = hue(name); return '<span class="tag' + (c || ' plain') + '">' + esc(name) + '</span>'; }
   function ico(d) { return '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="' + d + '" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>'; }
   var CHEV = 'M6 4l4 4-4 4';
-  var ICON = { home: 'M3 8.5 8 4l5 4.5V13H3z', bench: 'M3.5 13V8M8 13V3.5M12.5 13V6', steps: 'M2.5 3.5h3v9h-3zM6.5 3.5h3v6h-3zM10.5 3.5h3v3h-3z' };
+  var ICON = { home: 'M3 8.5 8 4l5 4.5V13H3z', bench: 'M3.5 13V8M8 13V3.5M12.5 13V6', steps: 'M2.5 3.5h3v9h-3zM6.5 3.5h3v6h-3zM10.5 3.5h3v3h-3z', wiki: 'M3 3.5h4a1 1 0 0 1 1 1v8.5a1 1 0 0 0-1-1H3zM13 3.5H9a1 1 0 0 0-1 1v8.5a1 1 0 0 1 1-1h4z', more: 'M2.5 4h11M2.5 8h11M2.5 12h11' };
   function known(path) { return state.index.pages.some(function (p) { return p.path === path; }); }
 
   /* ---------- markdown ---------- */
@@ -149,10 +149,14 @@
     var u = state.user || '';
     h += '<div class="who"><i class="av">' + esc(u.charAt(0).toUpperCase()) + '</i><span title="' + esc(u) + '">' + esc(u.split('@')[0]) + '</span><button id="out">Sign out</button></div>';
     $('rail').innerHTML = h;
+    // On a phone the menu is a bar of four tabs at the bottom, like Mentat's; More lists the shelves, Benchmarks and sign-out.
+    var tab = on === 'home' ? 'home' : on === 'steps' ? 'steps' : on === 'Wiki' ? 'wiki' : 'more';
+    var TABS = [['home', '#/', ICON.home, 'Home'], ['steps', '#/step', ICON.steps, 'Steps'], ['wiki', w.root ? link(w.root.path) : '#/menu', ICON.wiki, 'Wiki'], ['more', '#/menu', ICON.more, 'More']];
+    $('tabs').innerHTML = TABS.map(function (t) { return '<a class="' + (t[0] === tab ? 'on' : '') + '" href="' + t[1] + '"' + (t[0] === tab ? ' aria-current="page"' : '') + '>' + ico(t[2]) + '<span>' + t[3] + '</span></a>'; }).join('');
     $('rail').querySelectorAll('.tw').forEach(function (b) { b.addEventListener('click', function () { var k = b.getAttribute('data-ch'); open_[k] = b.getAttribute('aria-expanded') !== 'true'; rail(on, here); }); });
     $('out').addEventListener('click', function () { sb.auth.signOut().then(function () { location.hash = ''; showGate('You are signed out.'); }); });
   }
-  function pill(status) { var s = (status || '').toLowerCase(); var c = s.indexOf('passed') === 0 ? 'passed' : s.indexOf('in progress') === 0 ? 'doing' : ''; return '<span class="pill ' + c + '">' + esc(status) + '</span>'; }
+  function pill(status) { status = String(status || '').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1'); var s = status.toLowerCase(); var c = s.indexOf('passed') === 0 ? 'passed' : s.indexOf('in progress') === 0 ? 'doing' : ''; return '<span class="pill ' + c + '">' + esc(status) + '</span>'; }
   function stamp() { var s = state.index.site || {}; return '<p class="stamp">A copy of the files on the Mac mini, published ' + esc(when(s.pushed_at) || 'never') + '. Edit and Ask Claude on any page send the change to the Mac mini, which saves it and republishes.</p>'; }
 
 
@@ -360,7 +364,7 @@
     var side = (ch ? '<div class="box"><div class="lab">In this chapter</div>' + list.map(function (x) { return '<a class="' + (x.path === p.path ? 'on' : '') + '" href="' + link(x.path) + '">' + esc(x === ch.index ? 'About this chapter' : x.title) + '</a>'; }).join('') + '</div>' : '') +
       (r.toc.length > 2 ? '<div class="box"><div class="lab">On this page</div>' + r.toc.map(function (t) { return '<a class="l' + t.n + '" href="' + link(p.path, t.id) + '">' + esc(t.t) + '</a>'; }).join('') + '</div>' : '');
     var prev = i > 0 ? list[i - 1] : null, next = i >= 0 && i < list.length - 1 ? list[i + 1] : null;
-    var pn = (prev || next) ? '<nav class="pn">' + (prev ? '<a class="btn q" href="' + link(prev.path) + '" title="Previous page">← <span>' + esc(prev === ch.index ? ch.title : prev.title) + '</span></a>' : '<span></span>') + (next ? '<a class="btn q" href="' + link(next.path) + '" title="Next page"><span>' + esc(next.title) + '</span> →</a>' : '<span></span>') + '</nav>' : '';
+    var pn = (prev || next) ? '<nav class="pn">' + (prev ? '<a class="btn pv" href="' + link(prev.path) + '" title="Previous page">← <span>' + esc(prev === ch.index ? ch.title : prev.title) + '</span></a>' : '<span></span>') + (next ? '<a class="btn nx" href="' + link(next.path) + '" title="Next page"><span>Next: ' + esc(next.title) + '</span> →</a>' : '<span></span>') + '</nav>' : '';
     $('view').innerHTML = '<div class="bar"><span class="meta crumb">' + crumb + '</span></div>' +
       (meta ? '<p class="gmeta">' + meta + '</p>' : '') + '<div id="reqs"></div><div id="tool"></div>' +
       '<div class="doc' + (side ? '' : ' one') + '" id="doc"><div class="gbody"><article class="' + (isRoot || isIndex ? 'lead' : 'card') + '">' + r.html + '</article>' + below + pn + '</div>' + (side ? '<aside class="toc gside">' + side + '</aside>' : '') + '</div>';
@@ -487,6 +491,24 @@
     $('view').innerHTML = h;
     if (window.Diagrams) $('view').querySelectorAll('td.hist').forEach(function (td) { var sp = Diagrams.spark(td.getAttribute('data-v').split(','), parseFloat(td.getAttribute('data-t'))); if (sp) { td.textContent = ''; td.appendChild(sp); td.title = td.getAttribute('data-v').split(',').join(' → '); } });
   }
+  /* ---------- More (phones): everything the side menu holds besides Home, Steps and the wiki ---------- */
+  function menu() {
+    rail('more');
+    var by = {}; shelves().forEach(function (x) { by[x.name] = x; });
+    var row = function (href, dot, label, n, note) { return '<a href="' + href + '">' + dot + '<b>' + esc(label) + '</b>' + (n != null ? '<span class="note">' + n + '</span>' : '') + (note ? '<span class="s">' + esc(note) + '</span>' : '') + '</a>'; };
+    var h = '<h1>More</h1>';
+    GROUPS.forEach(function (g) {
+      var rows = g[1].filter(function (n) { return by[n] || g[0] === 'The plan'; });
+      if (!rows.length) return;
+      h += '<h2 class="glab">' + esc(g[0]) + '</h2><div class="card rows mrows">' + rows.map(function (n) { return row('#/shelf/' + encodeURIComponent(n), '<i class="dot' + hue(n) + '"></i>', n, by[n] ? by[n].pages.length : 0, NOTE[n]); }).join('') + '</div>';
+    });
+    h += '<h2 class="glab">Numbers</h2><div class="card rows mrows">' + row('#/bench', '<i class="dot"></i>', 'Benchmarks', null, 'The gate numbers measured so far.') + '</div>';
+    var u = state.user || '';
+    h += '<div class="mwho"><span class="note">Signed in as ' + esc(u) + '</span><button class="btn q" id="out2">Sign out</button></div>';
+    $('view').innerHTML = h;
+    document.title = 'More · Irulan';
+    $('out2').addEventListener('click', function () { sb.auth.signOut().then(function () { location.hash = ''; showGate('You are signed out.'); }); });
+  }
   function missing() { rail(null); $('view').innerHTML = '<h1>No such page</h1><p>It may be one of the pages kept only on the Mac mini (station set-up and agent rules are not published online).</p>'; }
   function fail(e) {
     if (e && (e.code === '42501' || /not allowed|permission denied|JWT/i.test(e.message || ''))) { sb.auth.signOut().then(function () { showGate('This account cannot read the wiki, or the sign-in has expired.'); }); return; }
@@ -505,6 +527,7 @@
     $('acts').innerHTML = '';
     if (!h) return home();
     if (h === 'bench') return bench();
+    if (h === 'menu') return menu();
     if (h === 'step' || h.indexOf('step/') === 0) return stepView(decodeURIComponent(h.slice(5)));
     if (h === 'search') return results(params.q || '');
     if (h.indexOf('shelf/') === 0) return shelf(decodeURIComponent(h.slice(6)));
