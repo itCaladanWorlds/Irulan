@@ -337,14 +337,14 @@
     var meta = [from.length ? 'Written from ' + from.join(', ') : '', fm.checked ? 'checked ' + esc(day(fm.checked + 'T12:00:00')) : ''].filter(Boolean).join(' · ');
     var below = '';
     if (isRoot) below = '<h2>Chapters</h2><div class="grid">' + w.chapters.map(function (c) { return '<a class="card" href="' + link(c.path) + '"><h3>' + esc(c.title) + '</h3><p>' + esc(c.index ? c.index.summary : '') + '</p><p class="note">' + c.pages.length + ' page' + (c.pages.length === 1 ? '' : 's') + '</p></a>'; }).join('') + '</div>';
-    else if (isIndex) below = '<div class="card rows">' + ch.pages.map(function (x) { return '<a href="' + link(x.path) + '"><b>' + esc(x.title) + '</b><span class="s">' + esc(x.summary) + '</span></a>'; }).join('') + '</div>';
+    else if (isIndex) below = '<h2 class="glab">Pages in this chapter</h2><div class="card rows">' + ch.pages.map(function (x) { return '<a href="' + link(x.path) + '"><b>' + esc(x.title) + '</b><span class="s">' + esc(x.summary) + '</span></a>'; }).join('') + '</div>';
     var side = (ch ? '<div class="box"><div class="lab">In this chapter</div>' + list.map(function (x) { return '<a class="' + (x.path === p.path ? 'on' : '') + '" href="' + link(x.path) + '">' + esc(x === ch.index ? 'About this chapter' : x.title) + '</a>'; }).join('') + '</div>' : '') +
       (r.toc.length > 2 ? '<div class="box"><div class="lab">On this page</div>' + r.toc.map(function (t) { return '<a class="l' + t.n + '" href="' + link(p.path, t.id) + '">' + esc(t.t) + '</a>'; }).join('') + '</div>' : '');
     var prev = i > 0 ? list[i - 1] : null, next = i >= 0 && i < list.length - 1 ? list[i + 1] : null;
-    var pn = (prev || next) ? '<nav class="pn">' + (prev ? '<a href="' + link(prev.path) + '"><span class="note">Previous</span><b>' + esc(prev === ch.index ? ch.title : prev.title) + '</b></a>' : '<span></span>') + (next ? '<a class="nx" href="' + link(next.path) + '"><span class="note">Next</span><b>' + esc(next.title) + '</b></a>' : '<span></span>') + '</nav>' : '';
+    var pn = (prev || next) ? '<nav class="pn">' + (prev ? '<a class="btn q" href="' + link(prev.path) + '" title="Previous page">← <span>' + esc(prev === ch.index ? ch.title : prev.title) + '</span></a>' : '<span></span>') + (next ? '<a class="btn q" href="' + link(next.path) + '" title="Next page"><span>' + esc(next.title) + '</span> →</a>' : '<span></span>') + '</nav>' : '';
     $('view').innerHTML = '<div class="bar"><span class="meta crumb">' + crumb + '</span></div>' +
       (meta ? '<p class="gmeta">' + meta + '</p>' : '') + '<div id="reqs"></div><div id="tool"></div>' +
-      '<div class="doc' + (side ? '' : ' one') + '" id="doc"><div><article class="card">' + r.html + '</article>' + below + pn + '</div>' + (side ? '<aside class="toc gside">' + side + '</aside>' : '') + '</div>';
+      '<div class="doc' + (side ? '' : ' one') + '" id="doc"><div class="gbody"><article class="' + (isRoot || isIndex ? 'lead' : 'card') + '">' + r.html + '</article>' + below + pn + '</div>' + (side ? '<aside class="toc gside">' + side + '</aside>' : '') + '</div>';
     $('acts').innerHTML = badge('Wiki') + '<button class="btn q" id="b-ask" title="Ask Claude to change this page">Ask Claude</button><button class="btn" id="b-edit">Edit</button>';
     if (window.Diagrams) Diagrams.enhance($('view').querySelector('article'), { link: dlink });
     document.title = p.title + ' · Irulan';
