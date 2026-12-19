@@ -135,7 +135,7 @@ h1{flex-wrap:wrap;gap:4px 10px}
 /* Home: Needs you first, then where we are, then what changed. */
 .needs{margin:12px 0 8px}.needs h2{margin:0}
 .needs .big{display:inline-grid;place-items:center;min-width:28px;height:28px;padding:0 8px;border-radius:99px;font-size:14px;font-weight:600;background:var(--tint);color:var(--ink2)}
-.needs .big.on{background:color-mix(in srgb,var(--warn) 20%,transparent);color:var(--ink)}
+.needs .big.on{background:var(--warn);color:#0d1117}
 .needs .none{margin:10px 0 0;font-size:13px;color:var(--ink2)}
 .nlist{margin-top:8px}.nlist a,.nlist div{display:grid;grid-template-columns:44px minmax(0,1fr);gap:2px 12px;align-items:baseline;padding:10px 0;border-top:1px solid var(--line);color:var(--ink)}
 .nlist a:hover{text-decoration:none;background:var(--raised)}.nlist .id{font-size:12px;font-weight:600;color:var(--muted)}.nlist b{font-weight:600}.nlist .s{grid-column:2;font-size:12px;color:var(--muted)}

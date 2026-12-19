@@ -80,8 +80,8 @@
     state.index.pages.forEach(function (p) { if (!by[p.shelf]) { by[p.shelf] = []; order.push(p.shelf); } by[p.shelf].push(p); });
     return order.map(function (s) { return { name: s, pages: by[s] }; });
   }
-  /* A shelf keeps one colour everywhere (rail, cards, rows, breadcrumb): the five series colours, in shelf order. */
-  function hue(name) { var i = -1; shelves().some(function (s, k) { if (s.name === name) { i = k; return true; } }); return i < 0 ? '' : ' c' + (i % 5 + 1); }
+  /* A shelf keeps one colour everywhere (rail, cards, rows, breadcrumb): the five series colours, in shelf order. The Wiki has no dot in the rail, so it stays grey. */
+  function hue(name) { if (name === 'Wiki') return ''; var i = -1; shelves().some(function (s, k) { if (s.name === name) { i = k; return true; } }); return i < 0 ? '' : ' c' + (i % 5 + 1); }
   function tag(name) { return '<span class="tag' + hue(name) + '">' + esc(name) + '</span>'; }
   function ico(d) { return '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="' + d + '" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>'; }
   var CHEV = 'M6 4l4 4-4 4';
