@@ -157,6 +157,13 @@ h1{flex-wrap:wrap;gap:4px 10px}
 /* Step pill on shelf tiles: grey for a passed step, blue for the step being built, outlined for later steps. */
 .spill{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;padding:2px 9px;border-radius:99px;margin-bottom:8px;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
 .spill:empty{display:none}.spill:before{content:"";width:7px;height:7px;border-radius:50%;flex:none;background:currentColor}
-.spill.past{background:var(--tint);color:var(--muted)}
+.spill.past{background:color-mix(in srgb,var(--good) 14%,transparent);color:var(--good)}
+.spill.gen{background:var(--tint);color:var(--muted)}.spill.gen:before{display:none}
 .spill.now{background:var(--accent-soft);color:var(--accent)}
 .spill.later{background:transparent;color:var(--ink2);box-shadow:inset 0 0 0 1px var(--line-strong)}.spill.later:before{background:none;border:1.5px solid currentColor}
+
+/* Shelf toolbar: order and tiles or list, remembered per browser. */
+.shtools{display:flex;align-items:center;gap:8px;margin:0 0 14px}.shtools select{height:32px;border:1px solid var(--line-strong);border-radius:var(--r);background:var(--surface);color:var(--ink);font:500 13px var(--font);padding:0 8px}
+.seg2{display:inline-flex;gap:4px}.seg2 .btn{gap:6px}.seg2 .btn svg{flex:none}
+.shrows .meta .spill{margin:0}.shrows .meta{gap:10px}
+.shtools .sp{margin-left:auto}

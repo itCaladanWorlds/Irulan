@@ -291,20 +291,39 @@
     if (!s && NOTE[name]) s = { name: name, pages: [] };
     if (!s) return missing();
     rail(name);
-    $('view').innerHTML = '<h1><i class="dot big' + hue(name) + '"></i>' + esc(name) + ' ' + badge(name) + '</h1>' + (NOTE[name] ? '<p class="lead">' + esc(NOTE[name]) + '</p>' : '') + (s.pages.length ? '' : '<p class="note">Nothing here yet.</p>') + '<div class="grid">' + s.pages.map(function (p) { return '<a class="card" href="' + link(p.path) + '"><span class="spill" data-p="' + esc(p.path) + '"></span><h3>' + esc(p.title) + '</h3><p>' + esc(p.summary) + '</p><p class="note">changed ' + esc(when(p.changed_at)) + '</p></a>'; }).join('') + '</div>';
-      // A pill on each tile for the step it belongs to: grey for a passed step, blue for the step being built, outlined for later steps.
-    var gates = (state.index.site || {}).gates || [], cur = -1;
-    gates.forEach(function (g, i) { if (cur < 0 && (g.status || '').toLowerCase().indexOf('passed') !== 0) cur = i; });
-    stepMap().then(function (m) {
-      document.querySelectorAll('.spill[data-p]').forEach(function (el) {
-        var path = el.getAttribute('data-p'), gm = /GATE-(G\d+)\.md$/.exec(path), g = gm ? gm[1] : m[idOf(path)];
-        var i = gates.map(function (x) { return x.gate; }).indexOf(g);
-        if (!g || i < 0) { el.remove(); return; }
-        el.className = 'spill ' + (i < cur || cur < 0 ? 'past' : i === cur ? 'now' : 'later');
-        el.textContent = stepNo(g) + ' · ' + gates[i].step;
-        el.title = (i < cur ? 'A step that has passed its gate' : i === cur ? 'The step being built now' : 'A later step');
-      });
-    });
+    var pref = {}; try { pref = JSON.parse(localStorage.getItem('irulan.shelfview') || '{}') || {}; } catch (e) {}
+    var view = pref.view === 'list' ? 'list' : 'tiles', order = pref.order === 'new' || pref.order === 'old' ? pref.order : 'plan', steps = null;
+    var SORT = { plan: 'Plan order', old: 'Oldest first', new: 'Newest first' };
+    $('view').innerHTML = '<h1><i class="dot big' + hue(name) + '"></i>' + esc(name) + ' ' + badge(name) + '</h1>' + (NOTE[name] ? '<p class="lead">' + esc(NOTE[name]) + '</p>' : '') +
+      (s.pages.length ? '<div class="shtools"><label class="note" for="sh-order">Order</label><select id="sh-order">' + Object.keys(SORT).map(function (k) { return '<option value="' + k + '"' + (k === order ? ' selected' : '') + '>' + SORT[k] + '</option>'; }).join('') + '</select><span class="sp"></span>' +
+        '<div class="seg2" role="group" aria-label="Show as"><button class="btn q" data-v="tiles" title="Tiles">' + ico('M2.5 2.5h4.5v4.5h-4.5zM9 2.5h4.5v4.5H9zM2.5 9h4.5v4.5h-4.5zM9 9h4.5v4.5H9z') + 'Tiles</button><button class="btn q" data-v="list" title="List">' + ico('M2.5 4h11M2.5 8h11M2.5 12h11') + 'List</button></div></div>' : '<p class="note">Nothing here yet.</p>') +
+      '<div id="sh-items"></div>';
+    // The step each page belongs to, from Mentat (briefs, records, gates) or, for reference pages, the one step the page itself names. No step means General.
+    var gates = (state.index.site || {}).gates || [], gl = gates.map(function (x) { return x.gate; });
+    function named(p) { var t = (p.title || '') + ' ' + (p.summary || ''), found = {}, r = /\b(?:gate\s+)?(G[0-5])\b|\bstep\s+([0-5])\b/gi, x; while ((x = r.exec(t))) found[x[1] ? x[1].toUpperCase() : 'G' + x[2]] = 1; var k = Object.keys(found); return k.length === 1 ? k[0] : null; }
+    function stepOf(p, m) { var gm = /GATE-(G\d+)\.md$/.exec(p.path); return gm ? gm[1] : m[idOf(p.path)] || (/^(Built|Decisions|Research|Archive)$/.test(name) ? named(p) : null); }
+    function pill(p) {
+      if (!steps) return '<span class="spill"></span>';
+      var g = steps[p.path], i = gl.indexOf(g);
+      if (!g || i < 0) return '<span class="spill gen" title="Not part of one step">General</span>';
+      var passed = (gates[i].status || '').toLowerCase().indexOf('passed') === 0, cur = gates.filter(function (x) { return (x.status || '').toLowerCase().indexOf('passed') !== 0; })[0];
+      var cls = passed ? 'past' : cur && cur.gate === g ? 'now' : 'later';
+      return '<span class="spill ' + cls + '" title="' + (cls === 'past' ? 'This step is finished: its gate passed' : cls === 'now' ? 'The step being built now' : 'A later step, not started') + '">' + esc(stepNo(g) + ' · ' + gates[i].step) + '</span>';
+    }
+    function draw() {
+      var list = s.pages.slice();
+      if (order !== 'plan') list.sort(function (a, b) { var x = a.changed_at || '', y = b.changed_at || ''; return order === 'new' ? (x < y ? 1 : x > y ? -1 : 0) : (x < y ? -1 : x > y ? 1 : 0); });
+      $('sh-items').innerHTML = view === 'list'
+        ? '<div class="card rows shrows">' + list.map(function (p) { return '<a href="' + link(p.path) + '"><b>' + esc(p.title) + '</b><span class="meta">' + pill(p) + '<span class="note">' + esc(when(p.changed_at)) + '</span></span><span class="s">' + esc(p.summary) + '</span></a>'; }).join('') + '</div>'
+        : '<div class="grid">' + list.map(function (p) { return '<a class="card" href="' + link(p.path) + '">' + pill(p) + '<h3>' + esc(p.title) + '</h3><p>' + esc(p.summary) + '</p><p class="note">changed ' + esc(when(p.changed_at)) + '</p></a>'; }).join('') + '</div>';
+      document.querySelectorAll('.seg2 .btn').forEach(function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-v') === view); });
+    }
+    function save() { try { localStorage.setItem('irulan.shelfview', JSON.stringify({ view: view, order: order })); } catch (e) {} }
+    if (!s.pages.length) return;
+    $('sh-order').addEventListener('change', function () { order = this.value; save(); draw(); });
+    document.querySelectorAll('.seg2 .btn').forEach(function (b) { b.addEventListener('click', function () { view = b.getAttribute('data-v'); save(); draw(); }); });
+    draw();
+    stepMap().then(function (m) { steps = {}; s.pages.forEach(function (p) { steps[p.path] = stepOf(p, m); }); if ($('sh-items')) draw(); });
   }
   function page(path, frag) {
     $('view').innerHTML = '<p class="note">Loading…</p>';
