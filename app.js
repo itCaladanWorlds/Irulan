@@ -204,8 +204,14 @@
         var waits = {}; if (!dr.error && dr.data) dr.data.forEach(function (d) { var a = byId[d.from_id]; if (a && a.status !== 'done') waits[d.to_id] = 1; });
         var ts = by_[cur.gate], ids = function (f) { return ts.filter(f).map(briefId).sort(function (a, b) { return idNum(a) - idNum(b); }); };
         var building = ts.filter(function (t) { return t.status === 'doing'; }), ready = ids(function (t) { return (t.status === 'todo' || t.status === 'backlog') && !waits[t.id]; });
-        $('nowbar').innerHTML = '<p class="now">' + (building.length ? '<b>Being built:</b> ' + building.map(function (t) { return esc(briefId(t)) + ' ' + esc((t.title || '').replace(new RegExp('^' + briefId(t) + '\\s+'), '')); }).join('; ') : 'Nothing is being built right now.') +
+        var c = { done: 0, doing: 0, waiting: 0 }; ts.forEach(function (t) { if (c[t.status] != null) c[t.status]++; });
+        var n = ts.length, todo = n - c.done - c.doing - c.waiting, pc = function (k) { return (100 * c[k] / n).toFixed(2) + '%'; };
+        var graph = '<div class="segbar" role="img" aria-label="' + c.done + ' of ' + n + ' tasks done"><i class="d" data-w="' + pc('done') + '"></i><i class="p" data-w="' + pc('doing') + '"></i><i class="w" data-w="' + pc('waiting') + '"></i></div>' +
+          '<div class="legend"><span><i class="d"></i><b>' + c.done + '</b> of ' + n + ' done</span><span><i class="p"></i><b>' + c.doing + '</b> being built</span>' + (c.waiting ? '<span><i class="w"></i><b>' + c.waiting + '</b> waiting on you</span>' : '') + '<span><i></i><b>' + todo + '</b> to do' + (ready.length ? ', ' + ready.length + ' ready' : '') + '</span></div>';
+        $('nowbar').innerHTML = graph + '<p class="now">' + (building.length ? '<b>Being built:</b> ' + building.map(function (t) { return esc(briefId(t)) + ' ' + esc((t.title || '').replace(new RegExp('^' + briefId(t) + '\\s+'), '')); }).join('; ') : 'Nothing is being built right now.') +
           (ready.length ? '<br><b>Ready to start next:</b> ' + esc(ready.join(', ')) : '') + '</p>';
+        // The page's security policy blocks style attributes, so the widths are set from script.
+        $('nowbar').querySelectorAll('.segbar i').forEach(function (i) { i.style.width = i.getAttribute('data-w'); });
       }
     }).catch(function () {});
   }
@@ -268,13 +274,37 @@
     }).catch(function (e) { if ($('stepnote')) $('stepnote').innerHTML = '<p class="note err">Mentat could not be read just now (' + esc((e && e.message) || e) + ').</p>'; });
   }
 
+  /* Which step a brief, record or ruling belongs to, read from its path. */
+  // Which step each brief belongs to, from Mentat; asked once per visit.
+  var stepMap_ = null;
+  function stepMap() {
+    if (!stepMap_) stepMap_ = sb.schema('work').from('items').select('title,fields').is('archived_at', null).eq('kind', 'task').limit(1000).then(function (r) {
+      var m = {}; (r.data || []).forEach(function (t) { var f = t.fields || {}, id = briefId(t); if (id && f.gate) m[id] = f.gate; }); return m;
+    }, function () { stepMap_ = null; return {}; });
+    return stepMap_;
+  }
+  function idOf(path) { var m = /^(?:tasks\/alpha\/|docs\/records\/(?:rulings\/)?)(A\d+)(?:[-.\/]|$)/.exec(path || ''); return m ? m[1] : null; }
+  function kindOf(path) { return path.indexOf('tasks/alpha/') === 0 ? 'Brief' : path.indexOf('/rulings/') > 0 ? 'Ruling' : path.indexOf('docs/records/') === 0 ? 'Record' : ''; }
   function shelf(name) {
     if (name === 'Wiki') { var w = wiki(); if (w.root) { location.replace(link(w.root.path)); return; } }
     var s = shelves().filter(function (x) { return x.name === name; })[0];
     if (!s && NOTE[name]) s = { name: name, pages: [] };
     if (!s) return missing();
     rail(name);
-    $('view').innerHTML = '<h1><i class="dot big' + hue(name) + '"></i>' + esc(name) + ' ' + badge(name) + '</h1>' + (NOTE[name] ? '<p class="lead">' + esc(NOTE[name]) + '</p>' : '') + (s.pages.length ? '' : '<p class="note">Nothing here yet.</p>') + '<div class="grid">' + s.pages.map(function (p) { return '<a class="card" href="' + link(p.path) + '"><h3>' + esc(p.title) + '</h3><p>' + esc(p.summary) + '</p><p class="note">changed ' + esc(when(p.changed_at)) + '</p></a>'; }).join('') + '</div>';
+    $('view').innerHTML = '<h1><i class="dot big' + hue(name) + '"></i>' + esc(name) + ' ' + badge(name) + '</h1>' + (NOTE[name] ? '<p class="lead">' + esc(NOTE[name]) + '</p>' : '') + (s.pages.length ? '' : '<p class="note">Nothing here yet.</p>') + '<div class="grid">' + s.pages.map(function (p) { return '<a class="card" href="' + link(p.path) + '"><span class="spill" data-p="' + esc(p.path) + '"></span><h3>' + esc(p.title) + '</h3><p>' + esc(p.summary) + '</p><p class="note">changed ' + esc(when(p.changed_at)) + '</p></a>'; }).join('') + '</div>';
+      // A pill on each tile for the step it belongs to: grey for a passed step, blue for the step being built, outlined for later steps.
+    var gates = (state.index.site || {}).gates || [], cur = -1;
+    gates.forEach(function (g, i) { if (cur < 0 && (g.status || '').toLowerCase().indexOf('passed') !== 0) cur = i; });
+    stepMap().then(function (m) {
+      document.querySelectorAll('.spill[data-p]').forEach(function (el) {
+        var path = el.getAttribute('data-p'), gm = /GATE-(G\d+)\.md$/.exec(path), g = gm ? gm[1] : m[idOf(path)];
+        var i = gates.map(function (x) { return x.gate; }).indexOf(g);
+        if (!g || i < 0) { el.remove(); return; }
+        el.className = 'spill ' + (i < cur || cur < 0 ? 'past' : i === cur ? 'now' : 'later');
+        el.textContent = stepNo(g) + ' · ' + gates[i].step;
+        el.title = (i < cur ? 'A step that has passed its gate' : i === cur ? 'The step being built now' : 'A later step');
+      });
+    });
   }
   function page(path, frag) {
     $('view').innerHTML = '<p class="note">Loading…</p>';
@@ -283,12 +313,13 @@
       if (p.shelf === 'Wiki') return guide(p, frag);
       rail(p.shelf);
       var r = render(p);
-      $('view').innerHTML = '<div class="bar"><a class="meta" href="#/shelf/' + encodeURIComponent(p.shelf) + '">' + tag(p.shelf) + '</a><span class="meta">›</span><span class="meta">' + esc(p.path) + '</span><span class="meta">· changed ' + esc(when(p.changed_at)) + '</span><span class="sp"></span>' + badge(p.shelf) +
-        '<button class="btn q" id="b-ask" title="Ask Claude to change this page or add a diagram">Ask Claude</button><button class="btn" id="b-edit">Edit</button></div>' +
+      $('view').innerHTML = '<div class="bar"><a class="meta" href="#/shelf/' + encodeURIComponent(p.shelf) + '">' + tag(p.shelf) + '</a><span class="meta">›</span><span class="meta" id="pid">' + (idOf(p.path) ? '<span class="pchip">' + esc(idOf(p.path)) + '</span> ' + kindOf(p.path) : esc(p.path)) + '</span><span class="meta">· changed ' + esc(when(p.changed_at)) + '</span></div>' +
         '<div id="reqs"></div><div id="tool"></div>' +
         '<div class="doc" id="doc"><article class="card">' + r.html + '</article>' + (r.toc.length > 2 ? '<aside class="toc"><div class="lab">On this page</div>' + r.toc.map(function (t) { return '<a class="l' + t.n + '" href="' + link(p.path, t.id) + '">' + esc(t.t) + '</a>'; }).join('') + '</aside>' : '') + '</div>';
+      $('acts').innerHTML = badge(p.shelf) + '<button class="btn q" id="b-ask" title="Ask Claude to change this page or add a diagram">Ask Claude</button><button class="btn" id="b-edit">Edit</button>';
       if (window.Diagrams) Diagrams.enhance($('view').querySelector('article'), { link: dlink });
       document.title = p.title + ' · Irulan';
+      if (idOf(p.path)) stepMap().then(function (m) { var g = m[idOf(p.path)]; if (g && $('pid')) $('pid').insertAdjacentHTML('beforeend', ' · <a href="#/step/' + encodeURIComponent(g) + '">' + esc(stepNo(g)) + '</a>'); });
       tools(p, r.toc);
       var el = frag && document.getElementById(frag); if (el) el.scrollIntoView(); else window.scrollTo(0, 0);
     }).catch(fail);
@@ -311,10 +342,10 @@
       (r.toc.length > 2 ? '<div class="box"><div class="lab">On this page</div>' + r.toc.map(function (t) { return '<a class="l' + t.n + '" href="' + link(p.path, t.id) + '">' + esc(t.t) + '</a>'; }).join('') + '</div>' : '');
     var prev = i > 0 ? list[i - 1] : null, next = i >= 0 && i < list.length - 1 ? list[i + 1] : null;
     var pn = (prev || next) ? '<nav class="pn">' + (prev ? '<a href="' + link(prev.path) + '"><span class="note">Previous</span><b>' + esc(prev === ch.index ? ch.title : prev.title) + '</b></a>' : '<span></span>') + (next ? '<a class="nx" href="' + link(next.path) + '"><span class="note">Next</span><b>' + esc(next.title) + '</b></a>' : '<span></span>') + '</nav>' : '';
-    $('view').innerHTML = '<div class="bar"><span class="meta crumb">' + crumb + '</span><span class="sp"></span>' + badge('Wiki') +
-      '<button class="btn q" id="b-ask" title="Ask Claude to change this page">Ask Claude</button><button class="btn" id="b-edit">Edit</button></div>' +
+    $('view').innerHTML = '<div class="bar"><span class="meta crumb">' + crumb + '</span></div>' +
       (meta ? '<p class="gmeta">' + meta + '</p>' : '') + '<div id="reqs"></div><div id="tool"></div>' +
       '<div class="doc' + (side ? '' : ' one') + '" id="doc"><div><article class="card">' + r.html + '</article>' + below + pn + '</div>' + (side ? '<aside class="toc gside">' + side + '</aside>' : '') + '</div>';
+    $('acts').innerHTML = badge('Wiki') + '<button class="btn q" id="b-ask" title="Ask Claude to change this page">Ask Claude</button><button class="btn" id="b-edit">Edit</button>';
     if (window.Diagrams) Diagrams.enhance($('view').querySelector('article'), { link: dlink });
     document.title = p.title + ' · Irulan';
     tools(p, r.toc);
@@ -451,6 +482,8 @@
     var i = h.indexOf('?'); if (i >= 0) { q = h.slice(i + 1); h = h.slice(0, i); }
     var params = {}; q.split('&').forEach(function (kv) { var p = kv.split('='); if (p[0]) params[p[0]] = decodeURIComponent(p[1] || ''); });
     document.title = 'Irulan';
+    $('view').className = h.indexOf('p/') === 0 ? 'read' : '';
+    $('acts').innerHTML = '';
     if (!h) return home();
     if (h === 'bench') return bench();
     if (h === 'step' || h.indexOf('step/') === 0) return stepView(decodeURIComponent(h.slice(5)));
