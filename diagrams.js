@@ -38,6 +38,10 @@
    Row = x | one value per series (empty for a gap). Interactive: drag or hover to read every series at one moment;
    plots that share a group: follow the same moment. Tap a name in the legend to hide or show it.
    Options: title:, x:, y:, series:, dashed:, mark: (repeatable), target: (repeatable), group:, height:
+
+   Every block may also carry id: (a short name, stable over time) and source: (where its numbers come from: files,
+   Perforce paths with the change number, the command that made them). The viewer shows the source under the
+   chart and offers "Copy for an agent", so a person can hand an agent the exact chart and its data.
 */
 (function (root) {
   'use strict';
@@ -49,7 +53,7 @@
   function anime() { return root.anime && !reduce ? root.anime : null; }
 
   /* ---------- parsing ---------- */
-  var OPTIONS = { flow: ['title', 'loop'], bars: ['title', 'unit', 'max'], plot: ['title', 'x', 'y', 'series', 'dashed', 'mark', 'target', 'group', 'height'] };
+  var OPTIONS = { flow: ['title', 'loop', 'id', 'source'], bars: ['title', 'unit', 'max', 'id', 'source'], plot: ['title', 'x', 'y', 'series', 'dashed', 'mark', 'target', 'group', 'height', 'id', 'source'] };
   var MULTI = { mark: 1, target: 1 };
   function parse(kind, src) {
     var opts = {}, rows = [];
@@ -320,6 +324,13 @@
       var rows = src.rows.filter(function (r) { return r[0] && isFinite(parseFloat(r[1])); }).map(function (r) { return { label: r[0], value: r[1], note: r[2] || '', status: /^(passed|doing|later)$/.test(r[3] || '') ? r[3] : '' }; });
       if (!rows.length) return false;
       bars(box, rows, { title: o.title, unit: o.unit, max: o.max });
+    }
+    if (o.id) box.setAttribute('data-cid', o.id);
+    if (o.source || o.id) {
+      var foot = h('div', 'dg-src');
+      if (o.source) foot.appendChild(h('span', null, 'Source: ' + o.source));
+      if (opts && opts.copy) { var cb = h('button', 'dg-copy', 'Copy for an agent'); cb.type = 'button'; cb.addEventListener('click', function () { opts.copy({ id: o.id || '', title: o.title || '', source: o.source || '', kind: kind }, cb); }); foot.appendChild(cb); }
+      box.appendChild(foot);
     }
     var pre = code.parentNode; pre.parentNode.replaceChild(box, pre);
     return true;

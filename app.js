@@ -111,9 +111,10 @@
       if (/^[a-z]+:/i.test(src)) { var a = document.createElement('a'); a.href = src; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = alt || 'Picture (opens outside Irulan)'; im.parentNode.replaceChild(a, im); return; }
       var target = resolve(page.path, src.split('#')[0]);
       if (!/\.(jpe?g|png|webp)$/i.test(target)) { im.parentNode.removeChild(im); return; }
-      fig.className = 'pic'; fig.setAttribute('data-ipath', target);
+      fig.className = 'pic'; fig.setAttribute('data-ipath', target); fig.setAttribute('data-path', target);
       var ph = document.createElement('span'); ph.className = 'ph'; ph.textContent = 'Loading picture…'; fig.appendChild(ph);
       if (alt) { var c = document.createElement('figcaption'); c.textContent = alt; fig.appendChild(c); }
+      var srcNote = im.getAttribute('title'); if (srcNote) { fig.setAttribute('data-source', srcNote.replace(/^source:\s*/i, '')); var sn = document.createElement('div'); sn.className = 'dg-src'; sn.textContent = 'Source: ' + srcNote.replace(/^source:\s*/i, ''); fig.appendChild(sn); }
       var host = im.parentNode; if (host.tagName === 'P' && host.childNodes.length === 1) host.parentNode.replaceChild(fig, host); else host.replaceChild(fig, im);
     });
     var toc = [];
@@ -150,6 +151,45 @@
         im.addEventListener('click', function () { fig.classList.toggle('zoom'); });
       }).catch(function () { var ph = fig.querySelector('.ph'); if (ph) ph.textContent = 'Could not load this picture'; });
     });
+  }
+
+
+  /* ---------- for agents: every page, section, chart and picture can be handed to an agent with where it comes from ----------
+     The online page is a copy of a file in the plan (~/Git/Irulan/plan, git); a chart's source: line says where its numbers live. */
+  function siteUrl() { return location.origin + location.pathname; }
+  function sectionInView() {
+    var hs = [].slice.call(document.querySelectorAll('#view article h2, #view article h3')), cur = null;
+    hs.forEach(function (h) { if (h.getBoundingClientRect().top < 140) cur = h; });
+    return cur;
+  }
+  function agentRef(p, extra) {
+    var sec = extra && extra.section, lines = [
+      'Irulan (the Ix plan wiki), a page a person was reading:',
+      'Link: ' + siteUrl() + '#/p/' + p.path.split('/').map(encodeURIComponent).join('/') + (sec ? '?h=' + sec.id : ''),
+      'Plan file: ' + p.path + ' in the plan repository (~/Git/Irulan/plan on the Mac mini, git). Online copy published ' + when(p.changed_at) + '.'
+    ];
+    if (sec) lines.push('Section: "' + sec.textContent.trim() + '" (heading id ' + sec.id + ')');
+    if (extra && extra.chart) {
+      var c = extra.chart; lines.push((c.kind === 'picture' ? 'Picture: ' : 'Chart: ') + (c.title || c.id || '(untitled)') + (c.id ? ' (id ' + c.id + ')' : ''));
+      if (c.file) lines.push('Picture file: ' + c.file + ' in the plan repository');
+      lines.push(c.source ? 'Its data: ' + c.source : 'Its data: not stated on the page; the chart block in the plan file holds the numbers it draws.');
+    }
+    lines.push('Read the plan file first; follow the sources it names; do not guess where data lives.');
+    return lines.join('\n');
+  }
+  function copyText(text, btn) {
+    function done(ok) { if (!btn) return; var t = btn.innerHTML; btn.textContent = ok ? 'Copied' : 'Copy failed'; setTimeout(function () { btn.innerHTML = t; }, 1600); }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(function () { done(true); }, function () { done(false); });
+    else done(false);
+  }
+  function agentHooks(p, root) {
+    var sec = function (el) { var h = null, all = [].slice.call(root.querySelectorAll('h2, h3')); all.forEach(function (x) { if (x.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING) h = x; }); return h; };
+    root.querySelectorAll('figure.pic').forEach(function (fig) {
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'dg-copy'; b.textContent = 'Copy for an agent';
+      b.addEventListener('click', function () { copyText(agentRef(p, { section: sec(fig), chart: { kind: 'picture', title: (fig.querySelector('figcaption') || {}).textContent || '', id: '', file: fig.getAttribute('data-path') || '', source: fig.getAttribute('data-source') || '' } }), b); });
+      var line = fig.querySelector('.dg-src'); if (!line) { line = document.createElement('div'); line.className = 'dg-src'; fig.appendChild(line); } line.appendChild(b);
+    });
+    return { link: dlink, copy: function (c, btn) { var box = btn.closest('.dg'); copyText(agentRef(p, { section: box ? sec(box) : null, chart: c }), btn); } };
   }
 
   /* ---------- views ---------- */
@@ -362,8 +402,9 @@
       $('view').innerHTML = '<div class="bar"><a class="meta" href="#/shelf/' + encodeURIComponent(p.shelf) + '">' + tag(p.shelf) + '</a><span class="meta">›</span><span class="meta" id="pid">' + (idOf(p.path) ? '<span class="pchip">' + esc(idOf(p.path)) + '</span> ' + kindOf(p.path) : esc(p.path)) + '</span><span class="meta">· changed ' + esc(when(p.changed_at)) + '</span></div>' +
         '<div id="reqs"></div><div id="tool"></div>' +
         '<div class="doc" id="doc"><article class="card">' + r.html + '</article>' + (r.toc.length > 2 ? '<aside class="toc"><div class="lab">On this page</div>' + r.toc.map(function (t) { return '<a class="l' + t.n + '" href="' + link(p.path, t.id) + '">' + esc(t.t) + '</a>'; }).join('') + '</aside>' : '') + '</div>';
-      $('acts').innerHTML = badge(p.shelf) + '<button class="btn q" id="b-ask" title="Ask Claude to change this page or add a diagram">Ask Claude</button><button class="btn q" id="b-pic" title="Add a picture to this page">Add picture</button><button class="btn" id="b-edit">Edit</button>';
-      if (window.Diagrams) Diagrams.enhance($('view').querySelector('article'), { link: dlink });
+      $('acts').innerHTML = badge(p.shelf) + '<button class="btn q" id="b-ask" title="Ask Claude to change this page or add a diagram"><span class="lg">Ask Claude</span><span class="sh">Ask</span></button><button class="btn q" id="b-pic" title="Add a picture to this page"><span class="lg">Add picture</span><span class="sh">Picture</span></button><button class="btn q" id="b-agent" title="Copy this page and the section you are reading, with where it lives, to paste into an agent"><span class="lg">For an agent</span><span class="sh">Agent</span></button><button class="btn" id="b-edit">Edit</button>';
+      var hooks = agentHooks(p, $('view').querySelector('article'));
+      if (window.Diagrams) Diagrams.enhance($('view').querySelector('article'), hooks);
       pics($('view'));
       document.title = p.title + ' · Irulan';
       if (idOf(p.path)) stepMap().then(function (m) { var g = m[idOf(p.path)]; if (g && $('pid')) $('pid').insertAdjacentHTML('beforeend', ' · <a href="#/step/' + encodeURIComponent(g) + '">' + esc(stepNo(g)) + '</a>'); });
@@ -399,8 +440,9 @@
     $('view').innerHTML = '<div class="bar"><span class="meta crumb">' + crumb + '</span></div>' +
       (meta ? '<p class="gmeta">' + meta + '</p>' : '') + '<div id="reqs"></div><div id="tool"></div>' +
       '<div class="doc' + (side ? '' : ' one') + '" id="doc"><div class="gbody"><article class="' + (isRoot || isIndex ? 'lead' : 'card') + '">' + r.html + '</article>' + below + pn + '</div>' + (side ? '<aside class="toc gside">' + side + '</aside>' : '') + '</div>';
-    $('acts').innerHTML = '<button class="btn q" id="b-ask" title="Ask Claude to change this page">Ask Claude</button><button class="btn q" id="b-pic" title="Add a picture to this page">Add picture</button><button class="btn" id="b-edit">Edit</button>';
-    if (window.Diagrams) Diagrams.enhance($('view').querySelector('article'), { link: dlink });
+    $('acts').innerHTML = '<button class="btn q" id="b-ask" title="Ask Claude to change this page"><span class="lg">Ask Claude</span><span class="sh">Ask</span></button><button class="btn q" id="b-pic" title="Add a picture to this page"><span class="lg">Add picture</span><span class="sh">Picture</span></button><button class="btn q" id="b-agent" title="Copy this page and the section you are reading, with where it lives, to paste into an agent"><span class="lg">For an agent</span><span class="sh">Agent</span></button><button class="btn" id="b-edit">Edit</button>';
+    var hooks = agentHooks(p, $('view').querySelector('article'));
+    if (window.Diagrams) Diagrams.enhance($('view').querySelector('article'), hooks);
     pics($('view'));
     document.title = p.title + ' · Irulan';
     tools(p, r.toc);
@@ -451,12 +493,13 @@
         rpc('irulan_request', { kind: 'edit', path: p.path, base_changed_at: p.changed_at, body: $('t-body').value }).then(function () { closeTool(); refresh(); }).catch(function (e) { $('t-save').disabled = false; err(e); });
       });
     });
+    $('b-agent').addEventListener('click', function () { copyText(agentRef(p, { section: sectionInView() }), $('b-agent')); });
     $('b-pic').addEventListener('click', function () {
       var jpeg = null;
       $('tool').innerHTML = '<div class="card tool"><div class="bar flush"><b>Add a picture</b><span class="sp"></span><span class="note">Saved beside this page on the Mac mini, then republished. It goes at the end of the page; ask Claude to move it.</span></div>' +
         '<input type="file" id="t-file" accept="image/*"><div id="t-prev" class="pic-prev"></div>' +
         '<input type="text" id="t-cap" class="cap" maxlength="300" placeholder="Caption: what it shows, and where it is from (for example: Bodycam v0.9, FPV view over the trenches)">' +
-        '<p class="note err" id="tool-err"></p><div class="bar flush"><button class="btn" id="t-add" disabled>Add picture</button><button class="btn q" id="t-cancel">Cancel</button></div></div>';
+        '<p class="note err" id="tool-err"></p><div class="bar flush"><button class="btn" id="t-add" disabled><span class="lg">Add picture</span><span class="sh">Picture</span></button><button class="btn q" id="t-cancel">Cancel</button></div></div>';
       $('t-cancel').addEventListener('click', closeTool);
       $('t-file').addEventListener('change', function () {
         var f = this.files && this.files[0]; jpeg = null; $('t-add').disabled = true; $('t-prev').textContent = ''; if (!f) return;
