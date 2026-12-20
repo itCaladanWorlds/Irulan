@@ -22,6 +22,22 @@
    Step 1 | 15
    ```
    Row = Label | value | note | status.   Options: title:, unit:, max:
+
+   ```plot
+   title: Rotor speed in the punch-out
+   x: Time, s
+   y: Rotor speed, rpm
+   series: Run A | Run B
+   dashed: Run B
+   mark: 3 | punch starts
+   target: 25000 | motor limit
+   group: punchout
+   0 | 9800 | 9800
+   0.5 | 9810 | 9806
+   ```
+   Row = x | one value per series (empty for a gap). Interactive: drag or hover to read every series at one moment;
+   plots that share a group: follow the same moment. Tap a name in the legend to hide or show it.
+   Options: title:, x:, y:, series:, dashed:, mark: (repeatable), target: (repeatable), group:, height:
 */
 (function (root) {
   'use strict';
@@ -33,13 +49,14 @@
   function anime() { return root.anime && !reduce ? root.anime : null; }
 
   /* ---------- parsing ---------- */
-  var OPTIONS = { flow: ['title', 'loop'], bars: ['title', 'unit', 'max'] };
+  var OPTIONS = { flow: ['title', 'loop'], bars: ['title', 'unit', 'max'], plot: ['title', 'x', 'y', 'series', 'dashed', 'mark', 'target', 'group', 'height'] };
+  var MULTI = { mark: 1, target: 1 };
   function parse(kind, src) {
     var opts = {}, rows = [];
     String(src).split('\n').forEach(function (line) {
       if (!line.trim()) return;
       var m = /^([a-z]+):\s*(.*)$/.exec(line);
-      if (m && (OPTIONS[kind] || []).indexOf(m[1]) >= 0) { opts[m[1]] = m[2].trim(); return; }
+      if (m && (OPTIONS[kind] || []).indexOf(m[1]) >= 0) { if (MULTI[m[1]]) (opts[m[1]] = opts[m[1]] || []).push(m[2].trim()); else opts[m[1]] = m[2].trim(); return; }
       rows.push(line.split('|').map(function (x) { return x.trim(); }));
     });
     return { opts: opts, rows: rows };
@@ -196,14 +213,109 @@
     return box;
   }
 
+
+  /* ---------- plot: line charts you can read by dragging, like the run inspector ---------- */
+  var GROUPS = {};
+  function nice(lo, hi) {
+    if (!(hi > lo)) { hi = lo + 1; lo = lo - 1; }
+    var raw = (hi - lo) / 4, mag = Math.pow(10, Math.floor(Math.log10(raw))), q = raw / mag, st = (q <= 1 ? 1 : q <= 2 ? 2 : q <= 2.5 ? 2.5 : q <= 5 ? 5 : 10) * mag;
+    var a = Math.floor(lo / st + 1e-9) * st, b = Math.ceil(hi / st - 1e-9) * st, out = [];
+    for (var v = a; v <= b + st / 2; v += st) out.push(+v.toFixed(10));
+    return { ticks: out, dec: Math.max(0, -Math.floor(Math.log10(st) + 1e-9) + (q > 2 && q <= 2.5 ? 1 : 0)) };
+  }
+  function fmt(v, dec) { if (!isFinite(v)) return '–'; var t = Math.abs(v).toFixed(dec).split('.'); t[0] = t[0].replace(/\B(?=(\d{3})+$)/g, ','); return (v < 0 ? '−' : '') + t.join('.'); }
+  function plot(box, data, opts) {
+    var names = data.names, X = data.x, Y = data.y, hidden = {}, dashed = {}, cur = X.length - 1, W = 0;
+    (opts.dashed || '').split('|').forEach(function (n) { n = n.trim(); if (n) dashed[n] = 1; });
+    box.className = 'dg dg-plot'; box.textContent = '';
+    var head = h('div', 'dg-phead');
+    if (opts.title) head.appendChild(h('div', 'dg-title', opts.title));
+    var read = h('div', 'dg-read'); head.appendChild(read); box.appendChild(head);
+    var leg = h('div', 'dg-plegend'); box.appendChild(leg);
+    var at = h('div', 'dg-pat'); box.appendChild(at);
+    var ht = Math.max(140, Math.min(420, parseInt(opts.height, 10) || 220));
+    var svg = s('svg', { 'class': 'dg-psvg', role: 'img', tabindex: '0', 'aria-label': (opts.title || 'Plot') + ': ' + names.join(', ') + ' against ' + (opts.x || 'x') }); box.appendChild(svg);
+    var xdec = Math.min(4, Math.max(0, Math.max.apply(null, X.map(function (v) { var p = String(v).split('.')[1]; return p ? p.length : 0; }))));
+    var marks = (opts.mark || []).map(function (m) { var p = m.split('|'); return { x: parseFloat(p[0]), label: (p[1] || '').trim() }; }).filter(function (m) { return isFinite(m.x); });
+    var targets = (opts.target || []).map(function (m) { var p = m.split('|'); return { y: parseFloat(p[0]), label: (p[1] || '').trim() }; }).filter(function (m) { return isFinite(m.y); });
+    var swatch = [];
+    names.forEach(function (n, k) {
+      var b = h('button', 'dg-pkey s' + (k % 5 + 1) + (dashed[n] ? ' dash' : '')); b.type = 'button'; b.setAttribute('aria-pressed', 'true');
+      b.appendChild(h('i')); b.appendChild(document.createTextNode(n)); var v = h('b'); b.appendChild(v); swatch.push(v);
+      b.addEventListener('click', function () { hidden[k] = !hidden[k]; b.setAttribute('aria-pressed', String(!hidden[k])); draw(); });
+      leg.appendChild(b);
+    });
+    var L = 52, R = 12, T = 18, B = 26, x0 = Math.min.apply(null, X), x1 = Math.max.apply(null, X), line, dots = [], ydec = 0, sx, sy;
+    function draw() {
+      W = svg.clientWidth || box.clientWidth || 600; svg.setAttribute('viewBox', '0 0 ' + W + ' ' + ht); svg.setAttribute('height', ht);
+      while (svg.firstChild) svg.removeChild(svg.firstChild);
+      var lo = Infinity, hi = -Infinity;
+      Y.forEach(function (col, k) { if (hidden[k]) return; col.forEach(function (v) { if (isFinite(v)) { if (v < lo) lo = v; if (v > hi) hi = v; } }); });
+      targets.forEach(function (t) { lo = Math.min(lo, t.y); hi = Math.max(hi, t.y); });
+      if (!isFinite(lo)) { lo = 0; hi = 1; }
+      var tk = nice(lo, hi); lo = tk.ticks[0]; hi = tk.ticks[tk.ticks.length - 1]; ydec = tk.dec;
+      sx = function (v) { return L + (x1 > x0 ? (v - x0) / (x1 - x0) : 0.5) * (W - L - R); };
+      sy = function (v) { return T + (hi - v) / (hi - lo) * (ht - T - B); };
+      tk.ticks.forEach(function (v) { svg.appendChild(s('line', { x1: L, x2: W - R, y1: sy(v), y2: sy(v), 'class': 'gr' })); var t = s('text', { x: L - 6, y: sy(v) + 4, 'text-anchor': 'end' }); t.textContent = fmt(v, ydec); svg.appendChild(t); });
+      var xt = nice(x0, x1), room = opts.x ? 8 * opts.x.length + 16 : 0; xt.ticks.forEach(function (v) { if (v < x0 - 1e-9 || v > x1 + 1e-9 || sx(v) > W - R - room) return; var t = s('text', { x: sx(v), y: ht - 7, 'text-anchor': 'middle' }); t.textContent = fmt(v, xt.dec); svg.appendChild(t); });
+      if (opts.y) { var yl = s('text', { x: L, y: 11, 'class': 'ax' }); yl.textContent = opts.y; svg.appendChild(yl); }
+      if (opts.x) { var xl = s('text', { x: W - R, y: ht - 7, 'text-anchor': 'end', 'class': 'ax' }); xl.textContent = opts.x; svg.appendChild(xl); }
+      targets.forEach(function (t) { svg.appendChild(s('line', { x1: L, x2: W - R, y1: sy(t.y), y2: sy(t.y), 'class': 'tg' })); if (t.label) { var lb = s('text', { x: W - R, y: sy(t.y) - 4, 'text-anchor': 'end', 'class': 'mk' }); lb.textContent = t.label; svg.appendChild(lb); } });
+      marks.forEach(function (m) { svg.appendChild(s('line', { x1: sx(m.x), x2: sx(m.x), y1: T - 4, y2: ht - B, 'class': 'mkl' })); if (m.label) { var lb = s('text', { x: sx(m.x) + 4, y: T + 8, 'class': 'mk' }); lb.textContent = m.label; svg.appendChild(lb); } });
+      Y.forEach(function (col, k) {
+        if (hidden[k]) return;
+        var d = '', pen = false; col.forEach(function (v, i) { if (!isFinite(v)) { pen = false; return; } d += (pen ? 'L' : 'M') + sx(X[i]).toFixed(1) + ' ' + sy(v).toFixed(1); pen = true; });
+        svg.appendChild(s('path', { d: d, 'class': 'ln s' + (k % 5 + 1) + (dashed[names[k]] ? ' dash' : '') }));
+      });
+      line = s('line', { y1: T - 4, y2: ht - B, 'class': 'cur' }); svg.appendChild(line);
+      dots = names.map(function (n, k) { var c = s('circle', { r: 4.5, 'class': 'dt s' + (k % 5 + 1) }); svg.appendChild(c); return c; });
+      show(cur);
+    }
+    function show(i) {
+      cur = Math.max(0, Math.min(X.length - 1, i)); var x = sx(X[cur]);
+      line.setAttribute('x1', x); line.setAttribute('x2', x);
+      names.forEach(function (n, k) { var v = Y[k][cur], ok = !hidden[k] && isFinite(v); dots[k].setAttribute('cx', x); dots[k].setAttribute('cy', ok ? sy(v) : -20); dots[k].setAttribute('visibility', ok ? 'visible' : 'hidden'); swatch[k].textContent = isFinite(v) ? fmt(v, data.dec[k]) : '–'; });
+      var mk = marks.filter(function (m) { return Math.abs(m.x - X[cur]) < 1e-9; }).map(function (m) { return m.label; });
+      at.textContent = (opts.x ? opts.x.split(',')[0] + ' ' : 'at ') + fmt(X[cur], xdec) + (mk.length ? ' · ' + mk.join(', ') : '');
+    }
+    function nearest(px) { var v = x0 + (px - L) / (W - L - R) * (x1 - x0), b = 0; for (var i = 1; i < X.length; i++) if (Math.abs(X[i] - v) < Math.abs(X[b] - v)) b = i; return b; }
+    function go(i, quiet) { show(i); if (opts.group && !quiet) (GROUPS[opts.group] || []).forEach(function (p) { if (p !== api) p.follow(X[cur]); }); }
+    var api = { follow: function (xv) { var b = 0; for (var i = 1; i < X.length; i++) if (Math.abs(X[i] - xv) < Math.abs(X[b] - xv)) b = i; show(b); } };
+    if (opts.group) (GROUPS[opts.group] = GROUPS[opts.group] || []).push(api);
+    var from = null, scrub = false;
+    function px(e) { return e.clientX - svg.getBoundingClientRect().left; }
+    svg.addEventListener('pointerdown', function (e) { from = [e.clientX, e.clientY]; scrub = e.pointerType === 'mouse'; if (scrub) { svg.setPointerCapture(e.pointerId); go(nearest(px(e))); } });
+    svg.addEventListener('pointermove', function (e) {
+      if (from && !scrub) { var dx = Math.abs(e.clientX - from[0]), dy = Math.abs(e.clientY - from[1]); if (dx > 8 && dx > dy) { scrub = true; svg.setPointerCapture(e.pointerId); } }
+      if (scrub || e.pointerType === 'mouse') go(nearest(px(e)));
+    });
+    function stop() { from = null; scrub = false; }
+    svg.addEventListener('pointerup', stop); svg.addEventListener('pointercancel', stop);
+    svg.addEventListener('click', function (e) { go(nearest(px(e))); });
+    svg.addEventListener('keydown', function (e) { var st = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (st) { go(cur + st * (e.shiftKey ? 10 : 1)); e.preventDefault(); } });
+    var rt; root.addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(function () { if (box.isConnected && svg.clientWidth !== W) draw(); }, 120); });
+    requestAnimationFrame(draw);
+    return box;
+  }
+
   /* ---------- Markdown code blocks ---------- */
   function fromBlock(code, opts) {
-    var m = /(?:^|\s)language-(flow|bars)(?:\s|$)/.exec(code.className || ''); if (!m) return false;
+    var m = /(?:^|\s)language-(flow|bars|plot)(?:\s|$)/.exec(code.className || ''); if (!m) return false;
     var kind = m[1], src = parse(kind, code.textContent), box = h('div'), o = src.opts;
     if (kind === 'flow') {
       var nodes = src.rows.filter(function (r) { return r[0]; }).map(function (r) { return { title: r[0], note: r[1] || '', who: /^(you|agent|gate|passed|doing|later)$/.test(r[2] || '') ? r[2] : '', href: r[3] || '' }; });
       if (!nodes.length) return false;
       flow(box, nodes, { title: o.title, loop: o.loop, link: opts && opts.link });
+    } else if (kind === 'plot') {
+      var names = (o.series || '').split('|').map(function (x) { return x.trim(); }).filter(Boolean), xs = [], ys = [];
+      var data = src.rows.filter(function (r) { return r.length >= 2 && isFinite(parseFloat(r[0])); }).slice(0, 5000);
+      if (data.length < 2) return false;
+      var n = Math.max.apply(null, data.map(function (r) { return r.length - 1; }));
+      for (var k = 0; k < n; k++) { ys.push([]); if (!names[k]) names[k] = 'Series ' + (k + 1); }
+      names = names.slice(0, n);
+      data.forEach(function (r) { xs.push(parseFloat(r[0])); for (var k = 0; k < n; k++) { var v = r[k + 1]; ys[k].push(v === undefined || v === '' ? NaN : parseFloat(v)); } });
+      var decs = ys.map(function (col, k) { var d = 0; data.forEach(function (r) { var p = String(r[k + 1] || '').split('.')[1]; if (p && p.length > d) d = p.length; }); return Math.min(4, d); });
+      plot(box, { names: names, x: xs, y: ys, dec: decs }, o);
     } else {
       var rows = src.rows.filter(function (r) { return r[0] && isFinite(parseFloat(r[1])); }).map(function (r) { return { label: r[0], value: r[1], note: r[2] || '', status: /^(passed|doing|later)$/.test(r[3] || '') ? r[3] : '' }; });
       if (!rows.length) return false;
@@ -218,5 +330,5 @@
     return done;
   }
 
-  root.Diagrams = { enhance: enhance, flow: flow, bars: bars, ring: ring, spark: spark, parse: parse };
+  root.Diagrams = { enhance: enhance, flow: flow, bars: bars, plot: plot, ring: ring, spark: spark, parse: parse };
 })(window);
