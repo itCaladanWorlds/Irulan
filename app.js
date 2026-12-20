@@ -85,7 +85,7 @@
   function tag(name) { var c = hue(name); return '<span class="tag' + (c || ' plain') + '">' + esc(name) + '</span>'; }
   function ico(d) { return '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="' + d + '" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>'; }
   var CHEV = 'M6 4l4 4-4 4';
-  var ICON = { home: 'M3 8.5 8 4l5 4.5V13H3z', bench: 'M3.5 13V8M8 13V3.5M12.5 13V6', steps: 'M2.5 3.5h3v9h-3zM6.5 3.5h3v6h-3zM10.5 3.5h3v3h-3z', wiki: 'M3 3.5h4a1 1 0 0 1 1 1v8.5a1 1 0 0 0-1-1H3zM13 3.5H9a1 1 0 0 0-1 1v8.5a1 1 0 0 1 1-1h4z', more: 'M2.5 4h11M2.5 8h11M2.5 12h11' };
+  var ICON = { home: 'M3 8.5 8 4l5 4.5V13H3z', bench: 'M3.5 13V8M8 13V3.5M12.5 13V6', steps: 'M2.5 3.5h3v9h-3zM6.5 3.5h3v6h-3zM10.5 3.5h3v3h-3z', wiki: 'M3 3.5h4a1 1 0 0 1 1 1v8.5a1 1 0 0 0-1-1H3zM13 3.5H9a1 1 0 0 0-1 1v8.5a1 1 0 0 1 1-1h4z', more: 'M2.5 4h11M2.5 8h11M2.5 12h11', runs: 'M2 11.5l3.2-4.5 2.6 2.4 3.4-5.4 2.8 3.2' };
   function known(path) { return state.index.pages.some(function (p) { return p.path === path; }); }
 
   /* ---------- markdown ---------- */
@@ -161,6 +161,7 @@
     var w = wiki();
     if (w.root || w.chapters.length) h += '<a class="it' + (on === 'Wiki' ? ' on' : '') + '" href="' + (w.root ? link(w.root.path) : link(w.chapters[0].path)) + '" title="' + esc(NOTE.Wiki) + '">' + ico(ICON.wiki) + 'Wiki</a>';
     h += '<a class="it' + (on === 'bench' ? ' on' : '') + '" href="#/bench">' + ico(ICON.bench) + 'Benchmarks</a>';
+    h += '<a class="it' + (on === 'runs' ? ' on' : '') + '" href="#/runs" title="Flights from the physics, plotted: drag to read any moment">' + ico(ICON.runs) + 'Runs</a>';
     var used = { Wiki: 1 };
     GROUPS.forEach(function (g) {
       var rows = g[1].filter(function (n) { return by[n] || g[0] === 'The plan'; });
@@ -582,13 +583,54 @@
       if (!rows.length) return;
       h += '<h2 class="glab">' + esc(g[0]) + '</h2><div class="card rows mrows">' + rows.map(function (n) { return row('#/shelf/' + encodeURIComponent(n), '<i class="dot' + hue(n) + '"></i>', n, by[n] ? by[n].pages.length : 0, NOTE[n]); }).join('') + '</div>';
     });
-    h += '<h2 class="glab">Numbers</h2><div class="card rows mrows">' + row('#/bench', '<i class="dot"></i>', 'Benchmarks', null, 'The gate numbers measured so far.') + '</div>';
+    h += '<h2 class="glab">Numbers</h2><div class="card rows mrows">' + row('#/bench', '<i class="dot"></i>', 'Benchmarks', null, 'The gate numbers measured so far.') + row('#/runs', '<i class="dot"></i>', 'Runs', null, 'Flights from the physics, plotted.') + '</div>';
     var u = state.user || '';
     h += '<div class="mwho"><span class="note">Signed in as ' + esc(u) + '</span><button class="btn q" id="out2">Sign out</button></div>';
     $('view').innerHTML = h;
     document.title = 'More · Irulan';
     $('out2').addEventListener('click', function () { sb.auth.signOut().then(function () { location.hash = ''; showGate('You are signed out.'); }); });
   }
+
+  /* ---------- runs: flights from the physics, drawn by runview.js (brief A17), the same code as the local page ---------- */
+  function runFacts(r) {
+    var f = r.facts || {}, bits = [];
+    if (f.platform) bits.push(esc(f.platform));
+    if (f.seconds) bits.push(esc(f.seconds) + ' s');
+    if (f.runs > 1) bits.push(f.same ? 'two runs, the same' : 'two runs that differ');
+    if (f.hash) bits.push('<span class="mono">' + esc(f.hash) + '</span>');
+    return bits.join(' · ');
+  }
+  function runs() {
+    rail('runs'); document.title = 'Runs · Irulan';
+    $('view').innerHTML = '<h1>Runs</h1><p class="note">Loading…</p>';
+    rpc('irulan_runs').then(function (rs) {
+      var h = '<h1>Runs</h1><p class="lede">Flights from the physics, from the Mac mini. Open one and drag across any plot: every plot follows the same moment. Two runs are drawn solid and dashed, with where they first differ.</p>';
+      if (!rs.length) h += '<div class="card"><p>No runs are online yet. The Mac mini publishes them with the pages.</p></div>';
+      else h += '<div class="card rows">' + rs.map(function (r) {
+        return '<a href="#/run/' + encodeURIComponent(r.name) + '"><b>' + esc(r.title) + '</b><span class="s">' + runFacts(r) + (r.summary ? ' — ' + esc(r.summary) : '') + '</span><span class="s">made ' + esc(when(r.made_at || r.pushed_at)) + '</span></a>';
+      }).join('') + '</div>';
+      $('view').innerHTML = h;
+    }).catch(function (e) {
+      if (/irulan_runs|function|schema cache/i.test((e && e.message) || '')) { $('view').innerHTML = '<h1>Runs</h1><div class="card"><p>Runs are not switched on online yet: the database change for them has not been run.</p></div>'; return; }
+      fail(e);
+    });
+  }
+  function run(name) {
+    rail('runs');
+    $('view').innerHTML = '<p class="note">Loading the run…</p>';
+    rpc('irulan_run', { name: name }).then(function (r) {
+      if (!r) return missing();
+      document.title = r.title + ' · Irulan';
+      $('view').className = 'runpage';
+      $('view').innerHTML = '<div class="bar"><span class="meta crumb"><a href="#/runs">Runs</a> › ' + esc(r.title) + '</span><span class="meta">· made ' + esc(when(r.made_at || r.pushed_at)) + '</span></div>' +
+        (r.summary ? '<p class="gmeta">' + esc(r.summary) + '</p>' : '') + '<div class="rv" id="rv"></div>';
+      var view; try { view = JSON.parse(r.view); } catch (e) { $('rv').textContent = 'This run could not be read.'; return; }
+      if (!window.ixRunView) { $('rv').textContent = 'The run drawing code did not load.'; return; }
+      window.ixRunView.draw($('rv'), view);
+      window.scrollTo(0, 0);
+    }).catch(fail);
+  }
+
   function missing() { rail(null); $('view').innerHTML = '<h1>No such page</h1><p>It may be one of the pages kept only on the Mac mini (station set-up and agent rules are not published online).</p>'; }
   function fail(e) {
     if (e && (e.code === '42501' || /not allowed|permission denied|JWT/i.test(e.message || ''))) { sb.auth.signOut().then(function () { showGate('This account cannot read the wiki, or the sign-in has expired.'); }); return; }
@@ -607,6 +649,8 @@
     $('acts').innerHTML = '';
     if (!h) return home();
     if (h === 'bench') return bench();
+    if (h === 'runs') return runs();
+    if (h.indexOf('run/') === 0) return run(decodeURIComponent(h.slice(4)));
     if (h === 'menu') return menu();
     if (h === 'step' || h.indexOf('step/') === 0) return stepView(decodeURIComponent(h.slice(5)));
     if (h === 'search') return results(params.q || '');
