@@ -126,17 +126,11 @@
   function rail(on, here) {
     var by = {}; shelves().forEach(function (x) { by[x.name] = x; });
     var h = '<a class="brand" href="#/"><img class="mark" src="icon.svg" alt="">Irulan</a>' +
-      '<a class="it' + (on === 'home' ? ' on' : '') + '" href="#/">' + ico(ICON.home) + 'Home</a><a class="it' + (on === 'steps' ? ' on' : '') + '" href="#/step" title="Every task of each step: done, being built, still to do">' + ico(ICON.steps) + 'Steps</a><a class="it' + (on === 'bench' ? ' on' : '') + '" href="#/bench">' + ico(ICON.bench) + 'Benchmarks</a>';
-    var w = wiki(), cur = chapterOf(here);
-    if (w.root || w.chapters.length) {
-      h += w.root ? '<a class="lab lk' + (here === w.root.path ? ' on' : '') + '" href="' + link(w.root.path) + '" title="' + esc(NOTE.Wiki) + '">Wiki</a>' : '<div class="lab">Wiki</div>';
-      w.chapters.forEach(function (c) {
-        var isOpen = open_[c.key] != null ? open_[c.key] : c.key === cur;
-        h += '<div class="chrow"><button class="tw" data-ch="' + esc(c.key) + '" aria-expanded="' + isOpen + '" aria-label="' + (isOpen ? 'Close ' : 'Open ') + esc(c.title) + '">' + ico(CHEV) + '</button>' +
-          '<a class="it' + (here === c.path ? ' on' : '') + '" href="' + link(c.path) + '">' + esc(c.title) + '<span>' + c.pages.length + '</span></a></div>';
-        if (isOpen && c.pages.length) h += '<div class="sub">' + c.pages.map(function (p) { return '<a class="it' + (here === p.path ? ' on' : '') + '" href="' + link(p.path) + '">' + esc(p.title) + '</a>'; }).join('') + '</div>';
-      });
-    }
+      '<a class="it' + (on === 'home' ? ' on' : '') + '" href="#/">' + ico(ICON.home) + 'Home</a><a class="it' + (on === 'steps' ? ' on' : '') + '" href="#/step" title="Every task of each step: done, being built, still to do">' + ico(ICON.steps) + 'Steps</a>';
+    // The wiki is one item, like Home and Steps, so the plan and reference shelves never move down as it grows; its chapters are listed on the wiki pages.
+    var w = wiki();
+    if (w.root || w.chapters.length) h += '<a class="it' + (on === 'Wiki' ? ' on' : '') + '" href="' + (w.root ? link(w.root.path) : link(w.chapters[0].path)) + '" title="' + esc(NOTE.Wiki) + '">' + ico(ICON.wiki) + 'Wiki</a>';
+    h += '<a class="it' + (on === 'bench' ? ' on' : '') + '" href="#/bench">' + ico(ICON.bench) + 'Benchmarks</a>';
     var used = { Wiki: 1 };
     GROUPS.forEach(function (g) {
       var rows = g[1].filter(function (n) { return by[n] || g[0] === 'The plan'; });
@@ -153,7 +147,6 @@
     var tab = on === 'home' ? 'home' : on === 'steps' ? 'steps' : on === 'Wiki' ? 'wiki' : 'more';
     var TABS = [['home', '#/', ICON.home, 'Home'], ['steps', '#/step', ICON.steps, 'Steps'], ['wiki', w.root ? link(w.root.path) : '#/menu', ICON.wiki, 'Wiki'], ['more', '#/menu', ICON.more, 'More']];
     $('tabs').innerHTML = TABS.map(function (t) { return '<a class="' + (t[0] === tab ? 'on' : '') + '" href="' + t[1] + '"' + (t[0] === tab ? ' aria-current="page"' : '') + '>' + ico(t[2]) + '<span>' + t[3] + '</span></a>'; }).join('');
-    $('rail').querySelectorAll('.tw').forEach(function (b) { b.addEventListener('click', function () { var k = b.getAttribute('data-ch'); open_[k] = b.getAttribute('aria-expanded') !== 'true'; rail(on, here); }); });
     $('out').addEventListener('click', function () { sb.auth.signOut().then(function () { location.hash = ''; showGate('You are signed out.'); }); });
   }
   function pill(status) { status = String(status || '').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1'); var s = status.toLowerCase(); var c = s.indexOf('passed') === 0 ? 'passed' : s.indexOf('in progress') === 0 ? 'doing' : ''; return '<span class="pill ' + c + '">' + esc(status) + '</span>'; }
@@ -361,7 +354,8 @@
     var below = '';
     if (isRoot) below = '<h2>Chapters</h2><div class="grid">' + w.chapters.map(function (c) { return '<a class="card" href="' + link(c.path) + '"><h3>' + esc(c.title) + '</h3><p>' + esc(c.index ? c.index.summary : '') + '</p><p class="note">' + c.pages.length + ' page' + (c.pages.length === 1 ? '' : 's') + '</p></a>'; }).join('') + '</div>';
     else if (isIndex) below = '<h2 class="glab">Pages in this chapter</h2><div class="card rows">' + ch.pages.map(function (x) { return '<a href="' + link(x.path) + '"><b>' + esc(x.title) + '</b><span class="s">' + esc(x.summary) + '</span></a>'; }).join('') + '</div>';
-    var side = (ch ? '<div class="box"><div class="lab">In this chapter</div>' + list.map(function (x) { return '<a class="' + (x.path === p.path ? 'on' : '') + '" href="' + link(x.path) + '">' + esc(x === ch.index ? 'About this chapter' : x.title) + '</a>'; }).join('') + '</div>' : '') +
+    var chaps = '<div class="box"><div class="lab">Chapters</div>' + (w.root ? '<a class="' + (isRoot ? 'on' : '') + '" href="' + link(w.root.path) + '">About the wiki</a>' : '') + w.chapters.map(function (c) { return '<a class="' + (c === ch ? 'on' : '') + '" href="' + link(c.path) + '">' + esc(c.title) + ' <span class="n">' + c.pages.length + '</span></a>'; }).join('') + '</div>';
+    var side = chaps + (ch ? '<div class="box"><div class="lab">In this chapter</div>' + list.map(function (x) { return '<a class="' + (x.path === p.path ? 'on' : '') + '" href="' + link(x.path) + '">' + esc(x === ch.index ? 'About this chapter' : x.title) + '</a>'; }).join('') + '</div>' : '') +
       (r.toc.length > 2 ? '<div class="box"><div class="lab">On this page</div>' + r.toc.map(function (t) { return '<a class="l' + t.n + '" href="' + link(p.path, t.id) + '">' + esc(t.t) + '</a>'; }).join('') + '</div>' : '');
     var prev = i > 0 ? list[i - 1] : null, next = i >= 0 && i < list.length - 1 ? list[i + 1] : null;
     var pn = (prev || next) ? '<nav class="pn">' + (prev ? '<a class="btn pv" href="' + link(prev.path) + '" title="Previous page">← <span>' + esc(prev === ch.index ? ch.title : prev.title) + '</span></a>' : '<span></span>') + (next ? '<a class="btn nx" href="' + link(next.path) + '" title="Next page"><span>Next: ' + esc(next.title) + '</span> →</a>' : '<span></span>') + '</nav>' : '';
