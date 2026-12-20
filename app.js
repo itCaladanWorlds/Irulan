@@ -697,7 +697,12 @@
     if (h === 'step' || h.indexOf('step/') === 0) return stepView(decodeURIComponent(h.slice(5)));
     if (h === 'search') return results(params.q || '');
     if (h.indexOf('shelf/') === 0) return shelf(decodeURIComponent(h.slice(6)));
-    if (h.indexOf('p/') === 0) return page(h.slice(2).split('/').map(decodeURIComponent).join('/'), params.h);
+    if (h.indexOf('p/') === 0) {
+      var pp = h.slice(2).split('/').map(decodeURIComponent).join('/');
+      // A short path such as tasks/alpha/A21 (Mentat keeps these) opens the one page whose file name starts with it.
+      if (!known(pp)) { var m = state.index.pages.filter(function (x) { return x.path.indexOf(pp + '-') === 0 || x.path.indexOf(pp + '.') === 0; }); if (m.length === 1) pp = m[0].path; }
+      return page(pp, params.h);
+    }
     missing();
   }
   window.addEventListener('hashchange', route);
