@@ -161,7 +161,6 @@
     var w = wiki();
     if (w.root || w.chapters.length) h += '<a class="it' + (on === 'Wiki' ? ' on' : '') + '" href="' + (w.root ? link(w.root.path) : link(w.chapters[0].path)) + '" title="' + esc(NOTE.Wiki) + '">' + ico(ICON.wiki) + 'Wiki</a>';
     h += '<a class="it' + (on === 'bench' ? ' on' : '') + '" href="#/bench">' + ico(ICON.bench) + 'Benchmarks</a>';
-    h += '<a class="it' + (on === 'runs' ? ' on' : '') + '" href="#/runs" title="Flights from the physics, plotted: drag to read any moment">' + ico(ICON.runs) + 'Runs</a>';
     var used = { Wiki: 1 };
     GROUPS.forEach(function (g) {
       var rows = g[1].filter(function (n) { return by[n] || g[0] === 'The plan'; });
@@ -583,7 +582,7 @@
       if (!rows.length) return;
       h += '<h2 class="glab">' + esc(g[0]) + '</h2><div class="card rows mrows">' + rows.map(function (n) { return row('#/shelf/' + encodeURIComponent(n), '<i class="dot' + hue(n) + '"></i>', n, by[n] ? by[n].pages.length : 0, NOTE[n]); }).join('') + '</div>';
     });
-    h += '<h2 class="glab">Numbers</h2><div class="card rows mrows">' + row('#/bench', '<i class="dot"></i>', 'Benchmarks', null, 'The gate numbers measured so far.') + row('#/runs', '<i class="dot"></i>', 'Runs', null, 'Flights from the physics, plotted.') + '</div>';
+    h += '<h2 class="glab">Numbers</h2><div class="card rows mrows">' + row('#/bench', '<i class="dot"></i>', 'Benchmarks', null, 'The gate numbers measured so far.') + '</div>';
     var u = state.user || '';
     h += '<div class="mwho"><span class="note">Signed in as ' + esc(u) + '</span><button class="btn q" id="out2">Sign out</button></div>';
     $('view').innerHTML = h;
@@ -601,7 +600,7 @@
     return bits.join(' · ');
   }
   function runs() {
-    rail('runs'); document.title = 'Runs · Irulan';
+    rail('bench'); document.title = 'Runs · Irulan';
     $('view').innerHTML = '<h1>Runs</h1><p class="note">Loading…</p>';
     rpc('irulan_runs').then(function (rs) {
       var h = '<h1>Runs</h1><p class="lede">Flights from the physics, from the Mac mini. Open one and drag across any plot: every plot follows the same moment. Two runs are drawn solid and dashed, with where they first differ.</p>';
@@ -616,7 +615,7 @@
     });
   }
   function run(name) {
-    rail('runs');
+    rail('bench');
     $('view').innerHTML = '<p class="note">Loading the run…</p>';
     rpc('irulan_run', { name: name }).then(function (r) {
       if (!r) return missing();
