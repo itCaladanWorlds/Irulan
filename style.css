@@ -187,3 +187,9 @@ h1{flex-wrap:wrap;gap:4px 10px}
 @media(max-width:820px){.rail{display:none}.cmark{display:flex;flex:none}.cmark img{width:28px;height:28px;display:block}.cmd{gap:10px}.cmd form{min-width:0}}
 .gside .box a .n{color:var(--muted);font-size:12px;margin-left:4px}.gside .box+.box{margin-top:18px}
 .wtbar{margin:0 0 10px}.wtree{display:flex;flex-direction:column;gap:8px}.wtree .wsum{flex-basis:100%;padding-left:19px;font-size:13px;color:var(--ink2);font-weight:400}.wtree .trow b{font-weight:500}
+/* pictures */
+.doc article figure.pic{margin:18px 0;display:block}.doc article figure.pic img{display:block;max-width:100%;height:auto;border-radius:10px;border:1px solid var(--line);cursor:zoom-in}
+.doc article figure.pic figcaption{margin-top:6px;font-size:13px;color:var(--ink2)}.doc article figure.pic .ph{display:block;padding:28px;border:1px dashed var(--line);border-radius:10px;font-size:13px;color:var(--ink2);text-align:center}
+figure.pic.zoom{position:fixed;inset:0;z-index:50;margin:0!important;background:rgba(0,0,0,.88);display:flex!important;flex-direction:column;align-items:center;justify-content:center;padding:16px}figure.pic.zoom img{max-height:88vh;max-width:96vw;cursor:zoom-out;border:0}figure.pic.zoom figcaption{color:#ddd}
+.tool input[type=file]{display:block;margin:10px 0;font:inherit;color:var(--ink2)}.tool input.cap{width:100%;box-sizing:border-box;margin:10px 0 0;padding:9px 11px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit;font:inherit}
+.pic-prev{font-size:13px;color:var(--ink2)}.pic-prev img{display:block;max-width:100%;max-height:320px;border-radius:8px;border:1px solid var(--line)}

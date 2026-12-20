@@ -101,8 +101,21 @@
       body = body.slice(m[0].length);
       if (!(opt && opt.nofront)) front = '<div class="front">' + m[1].split('\n').map(function (l) { var i = l.indexOf(':'); if (i < 0 || !l.slice(i + 1).trim()) return ''; return '<span><b>' + esc(l.slice(0, i).replace(/_/g, ' ')) + '</b>' + esc(l.slice(i + 1).trim().replace(/^\[|\]$/g, '')) + '</span>'; }).join('') + '</div>';
     }
-    var html = window.DOMPurify.sanitize(window.marked.parse(body, { gfm: true }), { FORBID_TAGS: ['style', 'form', 'input', 'iframe', 'img'], FORBID_ATTR: ['style', 'onerror', 'onclick'] });
+    // An img keeps its address only as data-src, so the browser never fetches it before pics() decides what it is.
+    if (!render.hooked) { render.hooked = true; window.DOMPurify.addHook('uponSanitizeAttribute', function (node, d) { if (node.nodeName === 'IMG' && d.attrName === 'src') { node.setAttribute('data-src', d.attrValue); d.keepAttr = false; } }); }
+    var html = window.DOMPurify.sanitize(window.marked.parse(body, { gfm: true }), { FORBID_TAGS: ['style', 'form', 'input', 'iframe'], FORBID_ATTR: ['style', 'onerror', 'onclick', 'srcset'] });
     var box = document.createElement('div'); box.innerHTML = html;
+    // Pictures: a plan picture (a path beside the page) is loaded from the online copy by pics(); anything else becomes a link.
+    box.querySelectorAll('img').forEach(function (im) {
+      var src = im.getAttribute('data-src') || '', alt = im.getAttribute('alt') || '', fig = document.createElement('figure');
+      if (/^[a-z]+:/i.test(src)) { var a = document.createElement('a'); a.href = src; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = alt || 'Picture (opens outside Irulan)'; im.parentNode.replaceChild(a, im); return; }
+      var target = resolve(page.path, src.split('#')[0]);
+      if (!/\.(jpe?g|png|webp)$/i.test(target)) { im.parentNode.removeChild(im); return; }
+      fig.className = 'pic'; fig.setAttribute('data-ipath', target);
+      var ph = document.createElement('span'); ph.className = 'ph'; ph.textContent = 'Loading picture…'; fig.appendChild(ph);
+      if (alt) { var c = document.createElement('figcaption'); c.textContent = alt; fig.appendChild(c); }
+      var host = im.parentNode; if (host.tagName === 'P' && host.childNodes.length === 1) host.parentNode.replaceChild(fig, host); else host.replaceChild(fig, im);
+    });
     var toc = [];
     box.querySelectorAll('h1,h2,h3,h4').forEach(function (h) { h.id = slug(h.textContent); if (h.tagName === 'H2' || h.tagName === 'H3') toc.push({ n: h.tagName === 'H2' ? 2 : 3, id: h.id, t: h.textContent }); });
     box.querySelectorAll('table').forEach(function (t) { var w = document.createElement('div'); w.className = 'scroll'; t.parentNode.insertBefore(w, t); w.appendChild(t); });
@@ -120,6 +133,23 @@
       if (/\.md$/.test(t) && known(t)) { var a = document.createElement('a'); a.className = 'file'; a.href = link(t); c.parentNode.insertBefore(a, c); a.appendChild(c); }
     });
     return { html: front + box.innerHTML, toc: toc };
+  }
+
+  /* ---------- pictures: fetched one by one from the online copy, kept for this visit ---------- */
+  var picCache = {};
+  function pics(root) {
+    if (!root) return;
+    root.querySelectorAll('figure.pic[data-ipath]').forEach(function (fig) {
+      var path = fig.getAttribute('data-ipath'); fig.removeAttribute('data-ipath');
+      (picCache[path] = picCache[path] || rpc('irulan_image', { path: path })).then(function (r) {
+        var ph = fig.querySelector('.ph');
+        if (!r) { if (ph) ph.textContent = 'This picture is not in the online copy yet'; return; }
+        var im = document.createElement('img'); im.alt = (fig.querySelector('figcaption') || {}).textContent || ''; im.loading = 'lazy';
+        im.src = 'data:' + r.mime + ';base64,' + r.data;
+        if (ph) fig.replaceChild(im, ph); else fig.insertBefore(im, fig.firstChild);
+        im.addEventListener('click', function () { fig.classList.toggle('zoom'); });
+      }).catch(function () { var ph = fig.querySelector('.ph'); if (ph) ph.textContent = 'Could not load this picture'; });
+    });
   }
 
   /* ---------- views ---------- */
@@ -332,8 +362,9 @@
       $('view').innerHTML = '<div class="bar"><a class="meta" href="#/shelf/' + encodeURIComponent(p.shelf) + '">' + tag(p.shelf) + '</a><span class="meta">›</span><span class="meta" id="pid">' + (idOf(p.path) ? '<span class="pchip">' + esc(idOf(p.path)) + '</span> ' + kindOf(p.path) : esc(p.path)) + '</span><span class="meta">· changed ' + esc(when(p.changed_at)) + '</span></div>' +
         '<div id="reqs"></div><div id="tool"></div>' +
         '<div class="doc" id="doc"><article class="card">' + r.html + '</article>' + (r.toc.length > 2 ? '<aside class="toc"><div class="lab">On this page</div>' + r.toc.map(function (t) { return '<a class="l' + t.n + '" href="' + link(p.path, t.id) + '">' + esc(t.t) + '</a>'; }).join('') + '</aside>' : '') + '</div>';
-      $('acts').innerHTML = badge(p.shelf) + '<button class="btn q" id="b-ask" title="Ask Claude to change this page or add a diagram">Ask Claude</button><button class="btn" id="b-edit">Edit</button>';
+      $('acts').innerHTML = badge(p.shelf) + '<button class="btn q" id="b-ask" title="Ask Claude to change this page or add a diagram">Ask Claude</button><button class="btn q" id="b-pic" title="Add a picture to this page">Add picture</button><button class="btn" id="b-edit">Edit</button>';
       if (window.Diagrams) Diagrams.enhance($('view').querySelector('article'), { link: dlink });
+      pics($('view'));
       document.title = p.title + ' · Irulan';
       if (idOf(p.path)) stepMap().then(function (m) { var g = m[idOf(p.path)]; if (g && $('pid')) $('pid').insertAdjacentHTML('beforeend', ' · <a href="#/step/' + encodeURIComponent(g) + '">' + esc(stepNo(g)) + '</a>'); });
       tools(p, r.toc);
@@ -368,12 +399,39 @@
     $('view').innerHTML = '<div class="bar"><span class="meta crumb">' + crumb + '</span></div>' +
       (meta ? '<p class="gmeta">' + meta + '</p>' : '') + '<div id="reqs"></div><div id="tool"></div>' +
       '<div class="doc' + (side ? '' : ' one') + '" id="doc"><div class="gbody"><article class="' + (isRoot || isIndex ? 'lead' : 'card') + '">' + r.html + '</article>' + below + pn + '</div>' + (side ? '<aside class="toc gside">' + side + '</aside>' : '') + '</div>';
-    $('acts').innerHTML = '<button class="btn q" id="b-ask" title="Ask Claude to change this page">Ask Claude</button><button class="btn" id="b-edit">Edit</button>';
+    $('acts').innerHTML = '<button class="btn q" id="b-ask" title="Ask Claude to change this page">Ask Claude</button><button class="btn q" id="b-pic" title="Add a picture to this page">Add picture</button><button class="btn" id="b-edit">Edit</button>';
     if (window.Diagrams) Diagrams.enhance($('view').querySelector('article'), { link: dlink });
+    pics($('view'));
     document.title = p.title + ' · Irulan';
     tools(p, r.toc);
     if ($('w-all')) $('w-all').addEventListener('click', function () { var ds = $('view').querySelectorAll('.wtree details'), open = [].some.call(ds, function (d) { return !d.open; }); ds.forEach(function (d) { d.open = open; }); this.textContent = open ? 'Close all' : 'Open all'; });
     var el = frag && document.getElementById(frag); if (el) el.scrollIntoView(); else window.scrollTo(0, 0);
+  }
+
+  // A picture becomes a JPEG at most 2000 px on its longer side and small enough for one request.
+  function shrink(file) {
+    return new Promise(function (ok, no) {
+      var fr = new FileReader();
+      fr.onerror = no;
+      fr.onload = function () {
+        var im = new Image();
+        im.onerror = no;
+        im.onload = function () {
+          var side = 2000, q = 0.86, out;
+          for (var k = 0; k < 8; k++) {
+            var sc = Math.min(1, side / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas');
+            c.width = Math.max(1, Math.round(im.naturalWidth * sc)); c.height = Math.max(1, Math.round(im.naturalHeight * sc));
+            c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+            out = c.toDataURL('image/jpeg', q).split(',')[1];
+            if (out.length < 580000) return ok(out);
+            if (q > 0.7) q -= 0.08; else side = Math.round(side * 0.8);
+          }
+          no(new Error('too large'));
+        };
+        im.src = fr.result;
+      };
+      fr.readAsDataURL(file);
+    });
   }
 
   /* ---------- edit and ask: requests the Mac mini applies to the file, then republishes ---------- */
@@ -391,6 +449,26 @@
       $('t-save').addEventListener('click', function () {
         $('t-save').disabled = true;
         rpc('irulan_request', { kind: 'edit', path: p.path, base_changed_at: p.changed_at, body: $('t-body').value }).then(function () { closeTool(); refresh(); }).catch(function (e) { $('t-save').disabled = false; err(e); });
+      });
+    });
+    $('b-pic').addEventListener('click', function () {
+      var jpeg = null;
+      $('tool').innerHTML = '<div class="card tool"><div class="bar flush"><b>Add a picture</b><span class="sp"></span><span class="note">Saved beside this page on the Mac mini, then republished. It goes at the end of the page; ask Claude to move it.</span></div>' +
+        '<input type="file" id="t-file" accept="image/*"><div id="t-prev" class="pic-prev"></div>' +
+        '<input type="text" id="t-cap" class="cap" maxlength="300" placeholder="Caption: what it shows, and where it is from (for example: Bodycam v0.9, FPV view over the trenches)">' +
+        '<p class="note err" id="tool-err"></p><div class="bar flush"><button class="btn" id="t-add" disabled>Add picture</button><button class="btn q" id="t-cancel">Cancel</button></div></div>';
+      $('t-cancel').addEventListener('click', closeTool);
+      $('t-file').addEventListener('change', function () {
+        var f = this.files && this.files[0]; jpeg = null; $('t-add').disabled = true; $('t-prev').textContent = ''; if (!f) return;
+        if (f.size > 40e6) return err('That file is over 40 MB; choose a smaller one.');
+        $('t-prev').textContent = 'Preparing…'; $('tool-err').textContent = '';
+        shrink(f).then(function (b64) { jpeg = b64; var im = document.createElement('img'); im.src = 'data:image/jpeg;base64,' + b64; $('t-prev').textContent = ''; $('t-prev').appendChild(im); $('t-add').disabled = false; $('t-cap').focus(); })
+          .catch(function () { $('t-prev').textContent = ''; err('This picture could not be read. Try a JPEG or PNG, or a screenshot of it.'); });
+      });
+      $('t-add').addEventListener('click', function () {
+        if (!jpeg) return;
+        $('t-add').disabled = true;
+        rpc('irulan_request', { kind: 'image', path: p.path, base_changed_at: p.changed_at, body: jpeg, prompt: $('t-cap').value.trim() || null }).then(function () { closeTool(); refresh(); }).catch(function (e) { $('t-add').disabled = false; err(e); });
       });
     });
     $('b-ask').addEventListener('click', function () {
@@ -422,7 +500,7 @@
       }).catch(function () { poll = setTimeout(refresh, 15000); });
     }
     function row(x) {
-      var what = x.kind === 'edit' ? 'Your edit' : '“' + esc(x.prompt) + '”';
+      var what = x.kind === 'edit' ? 'Your edit' : x.kind === 'image' ? 'Your picture' + (x.prompt ? ': ' + esc(x.prompt) : '') : '“' + esc(x.prompt) + '”';
       var btns = x.status === 'proposed' ? '<button class="btn" data-act="review" data-id="' + x.id + '">Review</button>' : x.status === 'waiting' ? '<button class="btn q" data-act="withdraw" data-id="' + x.id + '">Withdraw</button>' : '';
       var busy = /waiting|working|accepted/.test(x.status) ? '<i class="spin"></i>' : '';
       return '<div class="req ' + x.status + '"><div class="req-h"><b>' + what + '</b><span class="st">' + busy + esc(SAY[x.status] || x.status) + '</span>' + btns + '</div>' + (x.note ? '<span class="s">' + esc(x.note) + '</span>' : '') + '</div>';
@@ -439,6 +517,7 @@
         (x.note ? '<p>' + esc(x.note) + '</p>' : '') + '<div id="v-body">' + diff(p.body, x.proposal) + '</div><div id="v-preview" hidden><article class="card inset">' + pv.html + '</article></div>' +
         '<p class="note err" id="tool-err"></p><div class="bar flush"><button class="btn" data-act="accept" data-id="' + x.id + '">Accept and save</button><button class="btn q" data-act="discard" data-id="' + x.id + '">Discard</button><button class="btn q" id="v-close">Close</button></div></div>';
       if (window.Diagrams) Diagrams.enhance($('v-preview').querySelector('article'), { link: dlink });
+      pics($('v-preview'));
       $('tool').querySelectorAll('[data-act]').forEach(function (b) { b.addEventListener('click', function () { act(b.getAttribute('data-act'), x.id, [x]); }); });
       $('v-close').addEventListener('click', function () { reviewing = null; closeTool(); });
       function view(prev) { $('v-preview').hidden = !prev; $('v-body').hidden = prev; $('v-prev').setAttribute('aria-pressed', prev); $('v-diff').setAttribute('aria-pressed', !prev); }
