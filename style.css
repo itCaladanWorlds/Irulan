@@ -186,3 +186,4 @@ h1{flex-wrap:wrap;gap:4px 10px}
 .cmark{display:none}
 @media(max-width:820px){.rail{display:none}.cmark{display:flex;flex:none}.cmark img{width:28px;height:28px;display:block}.cmd{gap:10px}.cmd form{min-width:0}}
 .gside .box a .n{color:var(--muted);font-size:12px;margin-left:4px}.gside .box+.box{margin-top:18px}
+.wtbar{margin:0 0 10px}.wtree{display:flex;flex-direction:column;gap:8px}.wtree .wsum{flex-basis:100%;padding-left:19px;font-size:13px;color:var(--ink2);font-weight:400}.wtree .trow b{font-weight:500}

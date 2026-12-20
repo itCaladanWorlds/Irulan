@@ -352,7 +352,13 @@
     var from = (fm.from || '').split(',').map(function (x) { x = x.trim(); var pg = x && state.index.pages.filter(function (q) { return q.path === x; })[0]; return pg ? '<a href="' + link(pg.path) + '">' + esc(pg.title) + '</a>' : esc(x); }).filter(Boolean);
     var meta = [from.length ? 'Written from ' + from.join(', ') : '', fm.checked ? 'checked ' + esc(day(fm.checked + 'T12:00:00')) : ''].filter(Boolean).join(' · ');
     var below = '';
-    if (isRoot) below = '<h2>Chapters</h2><div class="grid">' + w.chapters.map(function (c) { return '<a class="card" href="' + link(c.path) + '"><h3>' + esc(c.title) + '</h3><p>' + esc(c.index ? c.index.summary : '') + '</p><p class="note">' + c.pages.length + ' page' + (c.pages.length === 1 ? '' : 's') + '</p></a>'; }).join('') + '</div>';
+    // The wiki's front page is its folder tree: one fold-out per chapter with its pages inside, the same fold-outs as the Steps page.
+    if (isRoot) below = '<div class="bar wtbar"><h2 class="glab">Chapters</h2><span class="sp"></span><button class="btn q" id="w-all" type="button">Open all</button></div><div class="steplist wtree">' + w.chapters.map(function (c, k) {
+      var n = c.pages.length;
+      return '<details class="card stepsec"><summary><span class="sn">' + String(k + 1).padStart(2, '0') + '</span><b>' + esc(c.title) + '</b><span class="cnt">' + n + ' page' + (n === 1 ? '' : 's') + '</span>' + (c.index && c.index.summary ? '<span class="wsum">' + esc(c.index.summary) + '</span>' : '') + '</summary><div class="tlist">' +
+        (c.index ? '<a class="trow" href="' + link(c.index.path) + '"><span class="id"></span><b>About this chapter</b></a>' : '') +
+        c.pages.map(function (x, j) { return '<a class="trow" href="' + link(x.path) + '"><span class="id">' + (k + 1) + '.' + (j + 1) + '</span><b>' + esc(x.title) + '</b>' + (x.summary ? '<span class="s">' + esc(x.summary.replace(/^\s*-\s+/, '').replace(/\s+-\s+/g, ' · ')) + '</span>' : '') + '</a>'; }).join('') + '</div></details>';
+    }).join('') + '</div>';
     else if (isIndex) below = '<h2 class="glab">Pages in this chapter</h2><div class="card rows">' + ch.pages.map(function (x) { return '<a href="' + link(x.path) + '"><b>' + esc(x.title) + '</b><span class="s">' + esc(x.summary) + '</span></a>'; }).join('') + '</div>';
     var chaps = '<div class="box"><div class="lab">Chapters</div>' + (w.root ? '<a class="' + (isRoot ? 'on' : '') + '" href="' + link(w.root.path) + '">About the wiki</a>' : '') + w.chapters.map(function (c) { return '<a class="' + (c === ch ? 'on' : '') + '" href="' + link(c.path) + '">' + esc(c.title) + ' <span class="n">' + c.pages.length + '</span></a>'; }).join('') + '</div>';
     var side = chaps + (ch ? '<div class="box"><div class="lab">In this chapter</div>' + list.map(function (x) { return '<a class="' + (x.path === p.path ? 'on' : '') + '" href="' + link(x.path) + '">' + esc(x === ch.index ? 'About this chapter' : x.title) + '</a>'; }).join('') + '</div>' : '') +
@@ -366,6 +372,7 @@
     if (window.Diagrams) Diagrams.enhance($('view').querySelector('article'), { link: dlink });
     document.title = p.title + ' · Irulan';
     tools(p, r.toc);
+    if ($('w-all')) $('w-all').addEventListener('click', function () { var ds = $('view').querySelectorAll('.wtree details'), open = [].some.call(ds, function (d) { return !d.open; }); ds.forEach(function (d) { d.open = open; }); this.textContent = open ? 'Close all' : 'Open all'; });
     var el = frag && document.getElementById(frag); if (el) el.scrollIntoView(); else window.scrollTo(0, 0);
   }
 
