@@ -364,11 +364,13 @@
   var stepMap_ = null;
   function stepMap() {
     if (!stepMap_) stepMap_ = sb.schema('work').from('items').select('title,fields').is('archived_at', null).eq('kind', 'task').limit(1000).then(function (r) {
-      var m = {}; (r.data || []).forEach(function (t) { var f = t.fields || {}, id = briefId(t); if (id && f.gate) m[id] = f.gate; }); return m;
+      var m = {}; (r.data || []).forEach(function (t) { var f = t.fields || {}, id = briefId(t); if (id && f.gate) m[id] = f.gate; if (id && areaOf(t)) m['area:' + id] = areaOf(t); }); return m;
     }, function () { stepMap_ = null; return {}; });
     return stepMap_;
   }
   function idOf(path) { var m = /^(?:tasks\/alpha\/|docs\/records\/(?:rulings\/)?)(A\d+)(?:[-.\/]|$)/.exec(path || ''); return m ? m[1] : null; }
+  function pageArea(path, m) { if (/^docs\/looks\//.test(path) || /^tasks\/alpha\/LOOK/.test(path) || /LOOK-/.test(path)) return 'content'; var id = idOf(path); return (id && m && m['area:' + id]) || ''; }
+  function areaChip(a) { return a ? '<span class="area ar-' + a + '">' + AREA[a] + '</span>' : ''; }
   function kindOf(path) { return path.indexOf('tasks/alpha/') === 0 ? 'Brief' : path.indexOf('/rulings/') > 0 ? 'Ruling' : path.indexOf('docs/records/') === 0 ? 'Record' : ''; }
   function shelf(name) {
     if (name === 'Wiki') { var w = wiki(); if (w.root) { location.replace(link(w.root.path)); return; } }
@@ -377,7 +379,8 @@
     if (!s) return missing();
     rail(name);
     var pref = {}; try { pref = JSON.parse(localStorage.getItem('irulan.shelfview') || '{}') || {}; } catch (e) {}
-    var view = pref.view === 'list' ? 'list' : 'tiles', order = pref.order === 'new' || pref.order === 'old' ? pref.order : 'plan', steps = null;
+    var view = pref.view === 'list' ? 'list' : 'tiles', order = pref.order === 'new' || pref.order === 'old' ? pref.order : 'plan', steps = null, areas = {};
+    s.pages.forEach(function (p) { areas[p.path] = pageArea(p.path, null); });
     var SORT = { plan: 'Plan order', old: 'Oldest first', new: 'Newest first' };
     $('view').innerHTML = '<h1><i class="dot big' + hue(name) + '"></i>' + esc(name) + ' ' + badge(name) + '</h1>' + (NOTE[name] ? '<p class="lead">' + esc(NOTE[name]) + '</p>' : '') +
       (s.pages.length ? '<div class="shtools"><label class="note" for="sh-order">Order</label><select id="sh-order">' + Object.keys(SORT).map(function (k) { return '<option value="' + k + '"' + (k === order ? ' selected' : '') + '>' + SORT[k] + '</option>'; }).join('') + '</select><span class="sp"></span>' +
@@ -388,6 +391,9 @@
     function named(p) { var t = (p.title || '') + ' ' + (p.summary || ''), found = {}, r = /\b(?:gate\s+)?(G[0-5])\b|\bstep\s+([0-5])\b/gi, x; while ((x = r.exec(t))) found[x[1] ? x[1].toUpperCase() : 'G' + x[2]] = 1; var k = Object.keys(found); return k.length === 1 ? k[0] : null; }
     function stepOf(p, m) { var gm = /GATE-(G\d+)\.md$/.exec(p.path); return gm ? gm[1] : m[idOf(p.path)] || (/^(Built|Decisions|Research|Archive)$/.test(name) ? named(p) : null); }
     function pill(p) {
+      return stepPill(p) + areaChip(areas && areas[p.path]);
+    }
+    function stepPill(p) {
       if (!steps) return '<span class="spill"></span>';
       var g = steps[p.path], i = gl.indexOf(g);
       if (!g || i < 0) return '<span class="spill gen" title="Not part of one step">General</span>';
@@ -408,7 +414,7 @@
     $('sh-order').addEventListener('change', function () { order = this.value; save(); draw(); });
     document.querySelectorAll('.seg2 .btn').forEach(function (b) { b.addEventListener('click', function () { view = b.getAttribute('data-v'); save(); draw(); }); });
     draw();
-    stepMap().then(function (m) { steps = {}; s.pages.forEach(function (p) { steps[p.path] = stepOf(p, m); }); if ($('sh-items')) draw(); });
+    stepMap().then(function (m) { steps = {}; s.pages.forEach(function (p) { steps[p.path] = stepOf(p, m); areas[p.path] = pageArea(p.path, m); }); if ($('sh-items')) draw(); });
   }
   function page(path, frag) {
     $('view').innerHTML = '<p class="note">Loading…</p>';
@@ -425,7 +431,7 @@
       if (window.Diagrams) Diagrams.enhance($('view').querySelector('article'), hooks);
       pics($('view'));
       document.title = p.title + ' · Irulan';
-      if (idOf(p.path)) stepMap().then(function (m) { var g = m[idOf(p.path)]; if (g && $('pid')) $('pid').insertAdjacentHTML('beforeend', ' · <a href="#/step/' + encodeURIComponent(g) + '">' + esc(stepNo(g)) + '</a>'); });
+      if (idOf(p.path)) stepMap().then(function (m) { var g = m[idOf(p.path)]; if (g && $('pid')) $('pid').insertAdjacentHTML('beforeend', ' · <a href="#/step/' + encodeURIComponent(g) + '">' + esc(stepNo(g)) + '</a>' + areaChip(pageArea(p.path, m))); });
       tools(p, r.toc);
       if (Looks.isLook(p.path)) lookPanelInit(p);
       var el = frag && document.getElementById(frag); if (el) el.scrollIntoView(); else window.scrollTo(0, 0);
