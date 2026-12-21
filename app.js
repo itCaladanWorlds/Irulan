@@ -685,7 +685,10 @@
       var id = t ? briefId(t) : '', what = t ? '<b>' + esc(id) + '</b> ' + esc((t.title || '').replace(new RegExp('^' + id + '\\s+'), '')) + areaTag(t) + (t.status === 'waiting' && t.waiting_on ? '<span class="s">' + esc(t.waiting_on) + '</span>' : '') : '<span class="s">Nothing in it</span>';
       return '<div class="mrow"><span class="mname"><b>' + w[1] + '</b><span class="s">' + esc(w[0]) + ' · ' + w[2] + '</span></span><span class="mwhat">' + what + '</span><span class="tagl ' + st[1] + '">' + st[0] + '</span></div>';
     }).join('');
-    el.innerHTML = '<div class="bar flush"><h2>Machines</h2><span class="sp"></span><a href="#/machines">Open</a></div><div class="mlist">' + rows + '</div>';
+    // Shelved work in review or in its laptop checks holds no builder; say so, so free builders read as free for a reason.
+    var rev = (all || []).filter(function (t) { return t.status === 'doing' && !(t.fields || {}).workspace && /^A\d/.test(briefId(t)); }).map(briefId).sort(function (a, b) { return idNum(a) - idNum(b); });
+    el.innerHTML = '<div class="bar flush"><h2>Machines</h2></div><div class="mlist">' + rows + '</div>' +
+      (rev.length ? '<p class="note mrev">In review or in its checks, no builder needed: ' + esc(rev.join(', ')) + '. A builder is free when nothing new can start until one of these lands.</p>' : '');
   }
   function machinesView() {
     rail('machines'); document.title = 'Machines · Irulan';
