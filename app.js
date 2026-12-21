@@ -251,7 +251,7 @@
     function steps(progress) {
       var nodes = gates.map(function (g, i) {
         var passed = (g.status || '').toLowerCase().indexOf('passed') === 0, p = progress && progress[g.gate];
-        var n = { tag: g.gate, title: g.step, href: 'step:' + g.gate, who: passed ? 'passed' : i === curIdx ? 'doing' : 'later', note: passed ? 'Passed' : i === curIdx ? 'Working on this' : 'Not started' };
+        var started = p && p.started, n = { tag: g.gate, title: g.step, href: 'step:' + g.gate, who: passed ? 'passed' : i === curIdx || started ? 'doing' : 'later', note: passed ? 'Passed' : i === curIdx || started ? 'Working on this' : 'Not started' };
         if (p) { n.note = p.done + ' of ' + p.total + ' tasks done'; n.ring = p; }
         return n;
       });
@@ -275,7 +275,7 @@
           : '<p class="none">Nothing waits for you right now. BUILD asks in its tab when an approval is due.</p>');
       machines($('machines'), all);
       var prog = {}, by_ = {}; all.forEach(function (t) { var g = t.fields && t.fields.gate; if (g) (by_[g] = by_[g] || []).push(t); });
-      Object.keys(by_).forEach(function (g) { var ts = by_[g]; prog[g] = { done: ts.filter(function (t) { return t.status === 'done'; }).length, total: ts.length }; });
+      Object.keys(by_).forEach(function (g) { var ts = by_[g]; prog[g] = { done: ts.filter(function (t) { return t.status === 'done'; }).length, total: ts.length, started: ts.some(function (t) { return t.status === 'done' || t.status === 'doing' || t.status === 'waiting'; }) }; });
       if (gates.length && window.Diagrams) steps(prog);
       if (cur && $('nowbar') && by_[cur.gate]) {
         var waits = {}; if (!dr.error && dr.data) dr.data.forEach(function (d) { var a = byId[d.from_id]; if (a && a.status !== 'done') waits[d.to_id] = 1; });
@@ -286,7 +286,7 @@
         var n = ts.length, todo = n - c.done - c.doing - c.waiting, pc = function (k) { return (100 * c[k] / n).toFixed(2) + '%'; };
         var graph = '<div class="segbar" role="img" aria-label="' + c.done + ' of ' + n + ' tasks done"><i class="d" data-w="' + pc('done') + '"></i><i class="p" data-w="' + pc('doing') + '"></i><i class="w" data-w="' + pc('waiting') + '"></i></div>' +
           '<div class="legend"><span><i class="d"></i><b>' + c.done + '</b> of ' + n + ' done</span><span><i class="p"></i><b>' + c.doing + '</b> being built</span>' + (c.waiting ? '<span><i class="w"></i><b>' + c.waiting + '</b> waiting on you</span>' : '') + '<span><i></i><b>' + todo + '</b> to do' + (ready.length ? ', ' + ready.length + ' ready' : '') + '</span></div>';
-        $('nowbar').innerHTML = graph + '<p class="now">' + (building.length ? '<b>Being built:</b> ' + building.map(function (t) { return esc(briefId(t)) + ' ' + esc((t.title || '').replace(new RegExp('^' + briefId(t) + '\\s+'), '')); }).join('; ') : 'Nothing is being built right now.') +
+        $('nowbar').innerHTML = graph + '<p class="now">' + (building.length ? '<b>Being built:</b> ' + building.map(function (t) { return esc(briefId(t)) + ' ' + esc((t.title || '').replace(new RegExp('^' + briefId(t) + '\\s+'), '')) + ' <span class="note">(' + esc(whereOf(t) ? 'on ' + whereOf(t) : 'in review') + ')</span>'; }).join('; ') : 'Nothing is being built right now.') +
           (ready.length ? '<br><b>Ready to start next:</b> ' + esc(ready.join(', ')) : '') + '</p>';
         // The page's security policy blocks style attributes, so the widths are set from script.
         $('nowbar').querySelectorAll('.segbar i').forEach(function (i) { i.style.width = i.getAttribute('data-w'); });
@@ -295,9 +295,12 @@
   }
   /* ---------- steps: every task of each step, as a list ----------
      Task status has one home, Mentat's tables (work.items, work.deps). This page only reads them and shows a tag per task. */
-  var TAG = { doing: ['Being built', 'doing'], waiting: ['Waiting on you', 'waiting'], ready: ['Ready to start', 'ready'], blocked: ['To do', 'todo'], done: ['Done', 'done'] };
-  var ORDER = { doing: 0, waiting: 1, ready: 2, blocked: 3, done: 4 };
+  var TAG = { review: ['In review', 'doing'], doing: ['Being built', 'doing'], waiting: ['Waiting on you', 'waiting'], ready: ['Ready to start', 'ready'], blocked: ['To do', 'todo'], done: ['Done', 'done'] };
+  var ORDER = { doing: 0, review: 0, waiting: 1, ready: 2, blocked: 3, done: 4 };
   function briefId(t) { var f = t.fields || {}; return f.plan_id || (/^([A-Z]\d+)\b/.exec(t.title || '') || [])[1] || ''; }
+  // Which machine holds a task: Mentat's fields.workspace. A task "being built" with none is shelved, in review or in its checks.
+  var WSNAME = { 'agent-hub': 'Builder 1', 'agent-hub-2': 'Builder 2', 'agent-hub-3': 'Look lane', laptop: 'Laptop' };
+  function whereOf(t) { var w = (t.fields || {}).workspace; return WSNAME[w] || ''; }
   function idNum(id) { var m = /(\d+)/.exec(id || ''); return m ? +m[1] : 1e9; }
   function pathFor(prefix) { if (!state.index) return null; var p = state.index.pages.filter(function (x) { return x.path.indexOf(prefix) === 0; })[0]; return p ? p.path : null; }
   function day(t) { if (!t) return ''; var d = new Date(t); return isNaN(d) ? '' : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }); }
@@ -321,7 +324,7 @@
     gates.forEach(function (g, i) {
       var passed = (g.status || '').toLowerCase().indexOf('passed') === 0;
       h += '<details class="card stepsec" id="sec-' + esc(g.gate) + '"' + (g.gate === open ? ' open' : '') + '><summary><span class="sn">' + esc(stepNo(g.gate)) + '</span><b>' + esc(g.step) + '</b>' +
-        pill(passed ? 'Passed' : i === curIdx ? 'In progress' : 'Not started') + '<span class="cnt" data-g="' + esc(g.gate) + '"></span></summary><div class="tlist" data-rows="' + esc(g.gate) + '"></div></details>';
+        '<span class="sp-pill" data-g="' + esc(g.gate) + '">' + pill(passed ? 'Passed' : i === curIdx ? 'In progress' : 'Not started') + '</span><span class="cnt" data-g="' + esc(g.gate) + '"></span></summary><div class="tlist" data-rows="' + esc(g.gate) + '"></div></details>';
     });
     h += '</div>';
     $('view').innerHTML = h;
@@ -345,19 +348,21 @@
       all.forEach(function (t) { byId[t.id] = t; });
       var waitsFor = {};
       if (!dr.error && dr.data) dr.data.forEach(function (d) { var a = byId[d.from_id]; if (a && a.status !== 'done') (waitsFor[d.to_id] = waitsFor[d.to_id] || []).push(briefId(a)); });
-      function kind(t) { return t.status === 'done' ? 'done' : t.status === 'doing' ? 'doing' : t.status === 'waiting' ? 'waiting' : (waitsFor[t.id] || []).length ? 'blocked' : 'ready'; }
+      function kind(t) { return t.status === 'done' ? 'done' : t.status === 'doing' ? (whereOf(t) ? 'doing' : 'review') : t.status === 'waiting' ? 'waiting' : (waitsFor[t.id] || []).length ? 'blocked' : 'ready'; }
       gates.forEach(function (g) {
         var box = document.querySelector('[data-rows="' + g.gate + '"]'), cnt = document.querySelector('.cnt[data-g="' + g.gate + '"]');
         var ts = all.filter(function (t) { return t.fields && t.fields.gate === g.gate; });
         if (!ts.length) { box.innerHTML = '<p class="note pad">No tasks yet. They are written when the step before passes its gate.</p>'; return; }
         ts.sort(function (a, b) { return (ORDER[kind(a)] - ORDER[kind(b)]) || idNum(briefId(a)) - idNum(briefId(b)); });
-        var n = { done: 0, doing: 0, waiting: 0 }; ts.forEach(function (t) { var k = kind(t); if (n[k] != null) n[k]++; });
+        var n = { done: 0, doing: 0, waiting: 0 }; ts.forEach(function (t) { var k = kind(t); if (k === 'review') k = 'doing'; if (n[k] != null) n[k]++; });
+        var sp = document.querySelector('.sp-pill[data-g="' + g.gate + '"]');
+        if (sp && !/passed/i.test(g.status || '') && (n.done || n.doing || n.waiting)) sp.innerHTML = pill('In progress');
         cnt.innerHTML = '<b>' + n.done + '</b> of ' + ts.length + ' done' + (n.doing ? ' · ' + n.doing + ' being built' : '') + (n.waiting ? ' · ' + n.waiting + ' waiting on you' : '');
         box.innerHTML = ts.map(function (t) {
           var id = briefId(t), k = kind(t), tg = TAG[k];
           var title = (t.title || '').replace(new RegExp('^' + id + '\\s+'), '');
           var target = (k === 'done' && id && pathFor('docs/records/' + id + '.md')) || (id && pathFor('tasks/alpha/' + id + '-'));
-          var why = k === 'done' ? day(t.finished_on) : k === 'waiting' ? (t.waiting_on || '') : k === 'blocked' ? 'Starts after ' + (waitsFor[t.id] || []).sort(function (a, b) { return idNum(a) - idNum(b); }).join(', ') : '';
+          var why = k === 'doing' ? 'On ' + whereOf(t) : k === 'review' ? 'Shelved: in review or in its checks, no builder on it' : k === 'done' ? day(t.finished_on) : k === 'waiting' ? (t.waiting_on || '') : k === 'blocked' ? 'Starts after ' + (waitsFor[t.id] || []).sort(function (a, b) { return idNum(a) - idNum(b); }).join(', ') : '';
           var inner = '<span class="id">' + esc(id) + '</span><b>' + esc(title) + areaTag(t) + '</b><span class="tagl ' + tg[1] + '">' + tg[0] + '</span>' + (why ? '<span class="s">' + esc(why) + '</span>' : '');
           var cls = 'trow' + (areaOf(t) ? ' in-' + areaOf(t) : '');
           return target ? '<a class="' + cls + '" href="' + link(target) + '">' + inner + '</a>' : '<div class="' + cls + '">' + inner + '</div>';
