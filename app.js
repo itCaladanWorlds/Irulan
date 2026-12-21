@@ -234,6 +234,7 @@
     var h = '<h1>Home</h1>' + stamp();
     h += '<a class="card looksnote" id="lookshome" href="#/looks" hidden></a>';
     h += '<section class="card needs" id="needs"><div class="bar flush"><h2>Needs you</h2></div><p class="note">Reading Mentat…</p></section>';
+    h += '<section class="card needs machines" id="machines"><div class="bar flush"><h2>Machines</h2></div><p class="note">Reading Mentat…</p></section>';
     h += '<h2>Where we are</h2><div id="steps"></div>';
     setTimeout(looksHome, 0);
     if (cur) h += '<div class="card focus"><div class="k">Working on · ' + esc(stepNo(cur.gate)) + '</div><div class="t">' + esc(cur.step) + '</div><div>' + esc(site.goal || '') + '</div><div id="nowbar"></div>' +
@@ -268,6 +269,7 @@
       $('needs').innerHTML = '<div class="bar flush"><h2>Needs you</h2><span class="big' + (mine.length ? ' on' : '') + '">' + mine.length + '</span><span class="sp"></span>' + more + '</div>' +
         (mine.length ? '<div class="nlist">' + mine.map(function (t) { var id = briefId(t), b = id && pathFor('tasks/alpha/' + id + '-'); var inner = '<span class="id">' + esc(id) + '</span><b>' + esc((t.title || '').replace(new RegExp('^' + id + '\\s+'), '')) + areaTag(t) + '</b>' + (t.waiting_on ? '<span class="s">' + esc(t.waiting_on) + '</span>' : ''); return b ? '<a href="' + link(b) + '">' + inner + '</a>' : '<div>' + inner + '</div>'; }).join('') + '</div>'
           : '<p class="none">Nothing waits for you right now. BUILD asks in its tab when an approval is due.</p>');
+      machines($('machines'), all);
       var prog = {}, by_ = {}; all.forEach(function (t) { var g = t.fields && t.fields.gate; if (g) (by_[g] = by_[g] || []).push(t); });
       Object.keys(by_).forEach(function (g) { var ts = by_[g]; prog[g] = { done: ts.filter(function (t) { return t.status === 'done'; }).length, total: ts.length }; });
       if (gates.length && window.Diagrams) steps(prog);
@@ -651,7 +653,7 @@
       if (!rows.length) return;
       h += '<h2 class="glab">' + esc(g[0]) + '</h2><div class="card rows mrows">' + rows.map(function (n) { return row('#/shelf/' + encodeURIComponent(n), '<i class="dot' + hue(n) + '"></i>', n, by[n] ? by[n].pages.length : 0, NOTE[n]); }).join('') + '</div>';
     });
-    h += '<h2 class="glab">Numbers</h2><div class="card rows mrows">' + row('#/bench', '<i class="dot"></i>', 'Benchmarks', null, 'The gate numbers measured so far.') + row('#/looks', '<i class="dot"></i>', 'Looks', null, 'Pictures that need your eye: Good or Needs work.') + '</div>';
+    h += '<h2 class="glab">Numbers</h2><div class="card rows mrows">' + row('#/bench', '<i class="dot"></i>', 'Benchmarks', null, 'The gate numbers measured so far.') + row('#/looks', '<i class="dot"></i>', 'Looks', null, 'Pictures that need your eye: Good or Needs work.') + row('#/machines', '<i class="dot"></i>', 'Machines', null, 'What each workspace is doing now: free, working or waiting.') + '</div>';
     var u = state.user || '';
     h += '<div class="mwho"><span class="note">Signed in as ' + esc(u) + '</span><button class="btn q" id="out2">Sign out</button></div>';
     $('view').innerHTML = h;
@@ -661,6 +663,33 @@
 
 
   /* ---------- looks: pictures that need your eye (looks.js has the answer logic and its tests) ---------- */
+  /* ---------- machines: what each workspace is doing ----------
+     Read from Mentat: a task being built, reviewed or waiting carries fields.workspace (set by BUILD when it takes a workspace, cleared when it lets go). */
+  var WORKSPACES = [['agent-hub', 'Builder 1', 'Mac mini'], ['agent-hub-2', 'Builder 2', 'Mac mini'], ['agent-hub-3', 'Look lane', 'Mac mini'], ['laptop', 'Laptop', 'Windows and Linux runs']];
+  function machines(el, all) {
+    if (!el) return;
+    var on = {}; (all || []).forEach(function (t) { var w = (t.fields || {}).workspace; if (w && t.status !== 'done' && t.status !== 'dropped') (on[w] = on[w] || []).push(t); });
+    var rows = WORKSPACES.map(function (w) {
+      var ts = on[w[0]] || [], t = ts.filter(function (x) { return x.status === 'doing'; })[0] || ts[0];
+      var st = !t ? ['Free', 'todo'] : t.status === 'doing' ? ['Working', 'doing'] : t.status === 'waiting' ? ['Waiting', 'waiting'] : ['Holding', 'todo'];
+      var id = t ? briefId(t) : '', what = t ? '<b>' + esc(id) + '</b> ' + esc((t.title || '').replace(new RegExp('^' + id + '\\s+'), '')) + areaTag(t) + (t.status === 'waiting' && t.waiting_on ? '<span class="s">' + esc(t.waiting_on) + '</span>' : '') : '<span class="s">Nothing in it</span>';
+      return '<div class="mrow"><span class="mname"><b>' + w[1] + '</b><span class="s">' + esc(w[0]) + ' · ' + w[2] + '</span></span><span class="mwhat">' + what + '</span><span class="tagl ' + st[1] + '">' + st[0] + '</span></div>';
+    }).join('');
+    el.innerHTML = '<div class="bar flush"><h2>Machines</h2><span class="sp"></span><a href="#/machines">Open</a></div><div class="mlist">' + rows + '</div>';
+  }
+  function machinesView() {
+    rail('machines'); document.title = 'Machines · Irulan';
+    $('view').innerHTML = '<h1>Machines</h1><p class="sub">What each workspace is doing now. Reviews run read-only beside them and take no workspace. From Mentat; it refreshes every 30 seconds.</p><section class="card needs machines" id="machines"><p class="note">Reading Mentat…</p></section>';
+    function load() {
+      if (!$('machines') || location.hash !== '#/machines') return;
+      sb.schema('work').from('items').select('id,title,status,waiting_on,fields').is('archived_at', null).eq('kind', 'task').limit(1000).then(function (r) {
+        if (!$('machines')) return;
+        if (r.error || !r.data) { $('machines').innerHTML = '<p class="note err">Mentat could not be read just now.</p>'; return; }
+        machines($('machines'), r.data); setTimeout(load, 30000);
+      });
+    }
+    load();
+  }
   var refreshNow = null, lookCache = {};
   var LOOKSTATE = { waiting: ['doing', 'Waiting for you'], good: ['yes', 'Good'], 'needs-work': ['no', 'Needs work'] };
   function lookList() { return state.index.pages.filter(function (p) { return Looks.isLook(p.path); }); }
@@ -793,6 +822,7 @@
     if (!h) return home();
     if (h === 'bench') return bench();
     if (h === 'looks') return looksView();
+    if (h === 'machines') return machinesView();
     if (h === 'runs') return runs();
     if (h.indexOf('run/') === 0) return run(decodeURIComponent(h.slice(4)));
     if (h === 'menu') return menu();
