@@ -280,7 +280,8 @@
       if (cur && $('nowbar') && by_[cur.gate]) {
         var waits = {}; if (!dr.error && dr.data) dr.data.forEach(function (d) { var a = byId[d.from_id]; if (a && a.status !== 'done') waits[d.to_id] = 1; });
         var ts = by_[cur.gate], ids = function (f) { return ts.filter(f).map(briefId).sort(function (a, b) { return idNum(a) - idNum(b); }); };
-        var building = ts.filter(function (t) { return t.status === 'doing'; }), ready = ids(function (t) { return (t.status === 'todo' || t.status === 'backlog') && !waits[t.id]; });
+        // Every task being built, whatever its step: the builders work ahead of the current gate.
+        var building = all.filter(function (t) { return t.status === 'doing'; }).sort(function (a, b) { return idNum(briefId(a)) - idNum(briefId(b)); }), ready = ids(function (t) { return (t.status === 'todo' || t.status === 'backlog') && !waits[t.id]; });
         var c = { done: 0, doing: 0, waiting: 0 }; ts.forEach(function (t) { if (c[t.status] != null) c[t.status]++; });
         var n = ts.length, todo = n - c.done - c.doing - c.waiting, pc = function (k) { return (100 * c[k] / n).toFixed(2) + '%'; };
         var graph = '<div class="segbar" role="img" aria-label="' + c.done + ' of ' + n + ' tasks done"><i class="d" data-w="' + pc('done') + '"></i><i class="p" data-w="' + pc('doing') + '"></i><i class="w" data-w="' + pc('waiting') + '"></i></div>' +
