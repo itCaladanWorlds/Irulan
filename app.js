@@ -85,7 +85,7 @@
   function tag(name) { var c = hue(name); return '<span class="tag' + (c || ' plain') + '">' + esc(name) + '</span>'; }
   function ico(d) { return '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="' + d + '" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>'; }
   var CHEV = 'M6 4l4 4-4 4';
-  var ICON = { home: 'M3 8.5 8 4l5 4.5V13H3z', bench: 'M3.5 13V8M8 13V3.5M12.5 13V6', steps: 'M2.5 3.5h3v9h-3zM6.5 3.5h3v6h-3zM10.5 3.5h3v3h-3z', wiki: 'M3 3.5h4a1 1 0 0 1 1 1v8.5a1 1 0 0 0-1-1H3zM13 3.5H9a1 1 0 0 0-1 1v8.5a1 1 0 0 1 1-1h4z', more: 'M2.5 4h11M2.5 8h11M2.5 12h11', runs: 'M2 11.5l3.2-4.5 2.6 2.4 3.4-5.4 2.8 3.2' };
+  var ICON = { home: 'M3 8.5 8 4l5 4.5V13H3z', bench: 'M3.5 13V8M8 13V3.5M12.5 13V6', steps: 'M2.5 3.5h3v9h-3zM6.5 3.5h3v6h-3zM10.5 3.5h3v3h-3z', wiki: 'M3 3.5h4a1 1 0 0 1 1 1v8.5a1 1 0 0 0-1-1H3zM13 3.5H9a1 1 0 0 0-1 1v8.5a1 1 0 0 1 1-1h4z', more: 'M2.5 4h11M2.5 8h11M2.5 12h11', runs: 'M2 11.5l3.2-4.5 2.6 2.4 3.4-5.4 2.8 3.2', looks: 'M1.5 8s2.3-4 6.5-4 6.5 4 6.5 4-2.3 4-6.5 4-6.5-4-6.5-4zM8 6.3a1.7 1.7 0 1 0 0 3.4 1.7 1.7 0 0 0 0-3.4z' };
   function known(path) { return state.index.pages.some(function (p) { return p.path === path; }); }
 
   /* ---------- markdown ---------- */
@@ -201,6 +201,7 @@
     var w = wiki();
     if (w.root || w.chapters.length) h += '<a class="it' + (on === 'Wiki' ? ' on' : '') + '" href="' + (w.root ? link(w.root.path) : link(w.chapters[0].path)) + '" title="' + esc(NOTE.Wiki) + '">' + ico(ICON.wiki) + 'Wiki</a>';
     h += '<a class="it' + (on === 'bench' ? ' on' : '') + '" href="#/bench">' + ico(ICON.bench) + 'Benchmarks</a>';
+    h += '<a class="it' + (on === 'looks' ? ' on' : '') + '" href="#/looks" title="Pictures that need your eye: look, then press Good or Needs work">' + ico(ICON.looks) + 'Looks<span id="looks-n" class="ln"></span></a>';
     var used = { Wiki: 1 };
     GROUPS.forEach(function (g) {
       var rows = g[1].filter(function (n) { return by[n] || g[0] === 'The plan'; });
@@ -213,9 +214,10 @@
     var u = state.user || '';
     h += '<div class="who"><i class="av">' + esc(u.charAt(0).toUpperCase()) + '</i><span title="' + esc(u) + '">' + esc(u.split('@')[0]) + '</span><button id="out">Sign out</button></div>';
     $('rail').innerHTML = h;
+    looksBadge().then(function (n) { var el = $('looks-n'); if (el) { el.textContent = n || ''; el.className = n ? 'ln on' : 'ln'; } var t = $('looks-tn'); if (t) { t.textContent = n || ''; t.className = n ? 'ln on' : 'ln'; } });
     // On a phone the menu is a bar of four tabs at the bottom, like Mentat's; More lists the shelves, Benchmarks and sign-out.
-    var tab = on === 'home' ? 'home' : on === 'steps' ? 'steps' : on === 'Wiki' ? 'wiki' : 'more';
-    var TABS = [['home', '#/', ICON.home, 'Home'], ['steps', '#/step', ICON.steps, 'Steps'], ['wiki', w.root ? link(w.root.path) : '#/menu', ICON.wiki, 'Wiki'], ['more', '#/menu', ICON.more, 'More']];
+    var tab = on === 'home' ? 'home' : on === 'steps' ? 'steps' : on === 'Wiki' ? 'wiki' : on === 'looks' ? 'looks' : 'more';
+    var TABS = [['home', '#/', ICON.home, 'Home'], ['steps', '#/step', ICON.steps, 'Steps'], ['wiki', w.root ? link(w.root.path) : '#/menu', ICON.wiki, 'Wiki'], ['looks', '#/looks', ICON.looks, 'Looks<i id="looks-tn" class="ln"></i>'], ['more', '#/menu', ICON.more, 'More']];
     $('tabs').innerHTML = TABS.map(function (t) { return '<a class="' + (t[0] === tab ? 'on' : '') + '" href="' + t[1] + '"' + (t[0] === tab ? ' aria-current="page"' : '') + '>' + ico(t[2]) + '<span>' + t[3] + '</span></a>'; }).join('');
     $('out').addEventListener('click', function () { sb.auth.signOut().then(function () { location.hash = ''; showGate('You are signed out.'); }); });
   }
@@ -230,8 +232,10 @@
     var curIdx = -1; gates.forEach(function (g, i) { if (curIdx < 0 && (g.status || '').toLowerCase().indexOf('passed') !== 0) curIdx = i; });
     var cur = gates[curIdx];
     var h = '<h1>Home</h1>' + stamp();
+    h += '<a class="card looksnote" id="lookshome" href="#/looks" hidden></a>';
     h += '<section class="card needs" id="needs"><div class="bar flush"><h2>Needs you</h2></div><p class="note">Reading Mentat…</p></section>';
     h += '<h2>Where we are</h2><div id="steps"></div>';
+    setTimeout(looksHome, 0);
     if (cur) h += '<div class="card focus"><div class="k">Working on · ' + esc(stepNo(cur.gate)) + '</div><div class="t">' + esc(cur.step) + '</div><div>' + esc(site.goal || '') + '</div><div id="nowbar"></div>' +
       '<p class="note">Passes when you: ' + esc((cur.check || '').replace(/^./, function (c) { return c.toLowerCase(); })) + '.</p><p><a class="btn" href="#/step/' + encodeURIComponent(cur.gate) + '">See every task in this step</a></p></div>';
     var since = state.seenBefore, pages = state.index.pages.filter(function (p) { return p.changed_at; }).sort(function (a, b) { return a.changed_at < b.changed_at ? 1 : -1; });
@@ -400,8 +404,8 @@
       rail(p.shelf);
       var r = render(p);
       $('view').innerHTML = '<div class="bar"><a class="meta" href="#/shelf/' + encodeURIComponent(p.shelf) + '">' + tag(p.shelf) + '</a><span class="meta">›</span><span class="meta" id="pid">' + (idOf(p.path) ? '<span class="pchip">' + esc(idOf(p.path)) + '</span> ' + kindOf(p.path) : esc(p.path)) + '</span><span class="meta">· changed ' + esc(when(p.changed_at)) + '</span></div>' +
-        '<div id="reqs"></div><div id="tool"></div>' +
-        '<div class="doc" id="doc"><article class="card">' + r.html + '</article>' + (r.toc.length > 2 ? '<aside class="toc"><div class="lab">On this page</div>' + r.toc.map(function (t) { return '<a class="l' + t.n + '" href="' + link(p.path, t.id) + '">' + esc(t.t) + '</a>'; }).join('') + '</aside>' : '') + '</div>';
+        (Looks.isLook(p.path) ? lookHint(p) : '') + '<div id="reqs"></div><div id="tool"></div>' +
+        '<div class="doc" id="doc"><article class="card">' + r.html + '</article>' + (r.toc.length > 2 ? '<aside class="toc"><div class="lab">On this page</div>' + r.toc.map(function (t) { return '<a class="l' + t.n + '" href="' + link(p.path, t.id) + '">' + esc(t.t) + '</a>'; }).join('') + '</aside>' : '') + '</div>' + (Looks.isLook(p.path) ? lookPanel(p) : '');
       $('acts').innerHTML = badge(p.shelf) + '<button class="btn q" id="b-ask" title="Ask Claude to change this page or add a diagram"><span class="lg">Ask Claude</span><span class="sh">Ask</span></button><button class="btn q" id="b-pic" title="Add a picture to this page"><span class="lg">Add picture</span><span class="sh">Picture</span></button><button class="btn q" id="b-agent" title="Copy this page and the section you are reading, with where it lives, to paste into an agent"><span class="lg">For an agent</span><span class="sh">Agent</span></button><button class="btn" id="b-edit">Edit</button>';
       var hooks = agentHooks(p, $('view').querySelector('article'));
       if (window.Diagrams) Diagrams.enhance($('view').querySelector('article'), hooks);
@@ -409,6 +413,7 @@
       document.title = p.title + ' · Irulan';
       if (idOf(p.path)) stepMap().then(function (m) { var g = m[idOf(p.path)]; if (g && $('pid')) $('pid').insertAdjacentHTML('beforeend', ' · <a href="#/step/' + encodeURIComponent(g) + '">' + esc(stepNo(g)) + '</a>'); });
       tools(p, r.toc);
+      if (Looks.isLook(p.path)) lookPanelInit(p);
       var el = frag && document.getElementById(frag); if (el) el.scrollIntoView(); else window.scrollTo(0, 0);
     }).catch(fail);
   }
@@ -566,6 +571,7 @@
       function view(prev) { $('v-preview').hidden = !prev; $('v-body').hidden = prev; $('v-prev').setAttribute('aria-pressed', prev); $('v-diff').setAttribute('aria-pressed', !prev); }
       $('v-diff').addEventListener('click', function () { view(false); }); $('v-prev').addEventListener('click', function () { view(true); });
     }
+    refreshNow = refresh;
     refresh();
   }
   // Line-by-line differences, unchanged runs folded to two lines of context.
@@ -625,12 +631,87 @@
       if (!rows.length) return;
       h += '<h2 class="glab">' + esc(g[0]) + '</h2><div class="card rows mrows">' + rows.map(function (n) { return row('#/shelf/' + encodeURIComponent(n), '<i class="dot' + hue(n) + '"></i>', n, by[n] ? by[n].pages.length : 0, NOTE[n]); }).join('') + '</div>';
     });
-    h += '<h2 class="glab">Numbers</h2><div class="card rows mrows">' + row('#/bench', '<i class="dot"></i>', 'Benchmarks', null, 'The gate numbers measured so far.') + '</div>';
+    h += '<h2 class="glab">Numbers</h2><div class="card rows mrows">' + row('#/bench', '<i class="dot"></i>', 'Benchmarks', null, 'The gate numbers measured so far.') + row('#/looks', '<i class="dot"></i>', 'Looks', null, 'Pictures that need your eye: Good or Needs work.') + '</div>';
     var u = state.user || '';
     h += '<div class="mwho"><span class="note">Signed in as ' + esc(u) + '</span><button class="btn q" id="out2">Sign out</button></div>';
     $('view').innerHTML = h;
     document.title = 'More · Irulan';
     $('out2').addEventListener('click', function () { sb.auth.signOut().then(function () { location.hash = ''; showGate('You are signed out.'); }); });
+  }
+
+
+  /* ---------- looks: pictures that need your eye (looks.js has the answer logic and its tests) ---------- */
+  var refreshNow = null, lookCache = {};
+  var LOOKSTATE = { waiting: ['doing', 'Waiting for you'], good: ['yes', 'Good'], 'needs-work': ['no', 'Needs work'] };
+  function lookList() { return state.index.pages.filter(function (p) { return Looks.isLook(p.path); }); }
+  // Cached per page version: a republished page has a new changed_at, so it is read again.
+  function lookInfo(ip) {
+    var key = ip.path + '@' + ip.changed_at;
+    return lookCache[key] = lookCache[key] || rpc('irulan_page', { path: ip.path }).then(function (p) {
+      if (!p) return null;
+      return { path: p.path, title: p.title, changed_at: p.changed_at, answer: Looks.answerOf(p.body), desc: Looks.fieldOf(p.body, 'description'),
+        img: Looks.firstImage(p.body, function (src) { return resolve(p.path, src); }), last: Looks.answers(p.body).slice(-1)[0] || '' };
+    }).catch(function () { delete lookCache[key]; return null; });
+  }
+  function looksBadge() {
+    var ps = lookList();
+    if (!ps.length) return Promise.resolve(0);
+    return Promise.all(ps.map(lookInfo)).then(function (all) { return all.filter(function (x) { return x && x.answer === 'waiting'; }).length; }).catch(function () { return 0; });
+  }
+  function lookPill(a) { var s = LOOKSTATE[a] || LOOKSTATE.waiting; return '<span class="pill ' + s[0] + '">' + s[1] + '</span>'; }
+  function looksView() {
+    rail('looks'); document.title = 'Looks · Irulan'; $('acts').innerHTML = ''; $('view').className = '';
+    $('view').innerHTML = '<h1>Looks</h1><p class="note">Pictures that need your eye. Open one, look at it, and press Good or Needs work. Your answer is saved on the page, with the time, and PLAN reads it there.</p><div id="looks-body"><p class="note">Loading…</p></div>';
+    var ps = lookList();
+    if (!ps.length) { $('looks-body').innerHTML = '<div class="card"><p>Nothing here yet.</p><p class="note">PLAN puts anything you have to look at on a page under docs/looks/ with its pictures, and it shows up here with a number on the Looks tab.</p></div>'; return; }
+    Promise.all(ps.map(lookInfo)).then(function (all) {
+      if (location.hash !== '#/looks') return;
+      all = all.filter(Boolean).sort(function (a, b) { return a.changed_at < b.changed_at ? 1 : -1; });
+      var card = function (x) {
+        return '<a class="card look" href="' + link(x.path) + '">' +
+          (x.img ? '<figure class="pic thumb" data-ipath="' + esc(x.img) + '"><span class="ph">Loading picture…</span></figure>' : '<div class="thumb none">No picture on this page</div>') +
+          '<div class="lt">' + esc(x.title) + '</div>' + (x.desc ? '<div class="note">' + esc(x.desc) + '</div>' : '') +
+          '<div class="lf">' + lookPill(x.answer) + '<span class="note">' + esc(when(x.changed_at)) + '</span></div>' +
+          (x.last ? '<div class="note la">' + esc(x.last) + '</div>' : '') + '</a>';
+      };
+      var wait = all.filter(function (x) { return x.answer === 'waiting'; }), done = all.filter(function (x) { return x.answer !== 'waiting'; });
+      $('looks-body').innerHTML =
+        '<h2>Waiting for you <span class="note">' + wait.length + '</span></h2>' + (wait.length ? '<div class="grid looks">' + wait.map(card).join('') + '</div>' : '<p class="note">Nothing is waiting for your eye.</p>') +
+        (done.length ? '<h2>Answered <span class="note">' + done.length + '</span></h2><div class="grid looks">' + done.map(card).join('') + '</div>' : '');
+      pics($('looks-body'));
+    });
+  }
+  function lookHint(p) {
+    return '<div class="lookhint">' + lookPill(Looks.answerOf(p.body)) + '<span class="note">Look at the pictures, then answer at the bottom.</span><button class="btn q" id="la-jump">Answer ↓</button></div>';
+  }
+  function lookPanel(p) {
+    var a = Looks.answerOf(p.body), last = Looks.answers(p.body).slice(-1)[0];
+    return '<section class="card lookans" id="lookans"><div class="bar flush"><h2>Your answer</h2>' + lookPill(a) + '</div>' +
+      '<p class="note">You can answer again later; the newest answer counts.</p>' +
+      (last ? '<p class="note la">Latest: ' + esc(last) + '</p>' : '') +
+      '<div id="la-note" hidden><textarea id="la-text" class="short" placeholder="What is off? Say it the way you would to a person."></textarea></div>' +
+      '<div class="bar flush"><button class="btn" id="la-good">Good</button><button class="btn q" id="la-bad">Needs work</button><button class="btn" id="la-send" hidden>Send</button><button class="btn q" id="la-cancel" hidden>Cancel</button></div>' +
+      '<p class="note err" id="la-msg" role="status"></p></section>';
+  }
+  function lookPanelInit(p) {
+    $('la-jump').addEventListener('click', function () { $('lookans').scrollIntoView({ behavior: 'smooth', block: 'center' }); });
+    function msg(t) { $('la-msg').textContent = t || ''; }
+    function ask(on) { $('la-note').hidden = !on; $('la-send').hidden = !on; $('la-cancel').hidden = !on; $('la-good').hidden = on; $('la-bad').hidden = on; if (on) $('la-text').focus(); }
+    function send(verdict, note) {
+      var u = (state.user || '').split('@')[0], who = u ? u.charAt(0).toUpperCase() + u.slice(1) : 'Eugenio';
+      ['la-good', 'la-bad', 'la-send'].forEach(function (id) { $(id).disabled = true; }); msg('Sending…');
+      rpc('irulan_request', { kind: 'edit', path: p.path, base_changed_at: p.changed_at, body: Looks.withAnswer(p.body, verdict, note, who, new Date()) }).then(function () {
+        msg('Sent. The Mac mini saves your answer in a moment and this page updates by itself.'); ask(false);
+        if (refreshNow) refreshNow();
+      }).catch(function (e) { ['la-good', 'la-bad', 'la-send'].forEach(function (id) { $(id).disabled = false; }); msg((e && e.message) || 'Could not send. Try again.'); });
+    }
+    $('la-good').addEventListener('click', function () { send('good', ''); });
+    $('la-bad').addEventListener('click', function () { msg(''); ask(true); });
+    $('la-cancel').addEventListener('click', function () { msg(''); ask(false); });
+    $('la-send').addEventListener('click', function () { var t = $('la-text').value.trim(); if (!t) return msg('Say what is off, so PLAN knows what to fix.'); send('needs-work', t); });
+  }
+  function looksHome() {
+    looksBadge().then(function (n) { var el = $('lookshome'); if (!el || !n) return; el.hidden = false; el.innerHTML = '<b>' + n + (n === 1 ? ' picture is' : ' pictures are') + ' waiting for your eye</b><span class="note">Open Looks, look, and press Good or Needs work.</span>'; });
   }
 
   /* ---------- runs: flights from the physics, drawn by runview.js (brief A17), the same code as the local page ---------- */
@@ -691,6 +772,7 @@
     $('acts').innerHTML = '';
     if (!h) return home();
     if (h === 'bench') return bench();
+    if (h === 'looks') return looksView();
     if (h === 'runs') return runs();
     if (h.indexOf('run/') === 0) return run(decodeURIComponent(h.slice(4)));
     if (h === 'menu') return menu();
