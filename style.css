@@ -210,7 +210,7 @@ figure.pic.zoom{position:fixed;inset:0;z-index:50;margin:0!important;background:
 .lookhint{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 12px}.lookhint .btn{margin-left:auto}.lookans{margin:18px 0 0}
 @media(max-width:820px){.tabs{grid-template-columns:repeat(5,1fr)}.tabs a{position:relative}.tabs .ln{font-style:normal}.tabs .ln:empty{display:none}.tabs .ln.on{position:absolute;top:1px;left:calc(50% + 4px);background:var(--accent);color:var(--accent-ink);font-size:11px;font-weight:600;line-height:16px;min-width:16px;text-align:center;border-radius:99px;padding:0 4px}}
 
-/* Area tags: what kind of work a task is (Mentat fields.area) */
+/* Area tags: the shared base (Physics, Unreal, AI), the content on top (Content), and the workshop (Tools) */
 .area{display:inline-block;vertical-align:1px;margin-left:8px;font-size:11px;font-weight:600;padding:1px 7px;border-radius:99px;color:var(--c);background:color-mix(in srgb,var(--c) 13%,transparent);white-space:nowrap}
-.ar-physics{--c:var(--s1)}.ar-unreal{--c:var(--s2)}.ar-firmware{--c:var(--s5)}.ar-look{--c:var(--s3)}.ar-sound{--c:var(--s4)}.ar-network{--c:var(--warn)}.ar-tools{--c:var(--muted)}
-.steplist[data-f="physics"] .trow:not(.in-physics){display:none}.steplist[data-f="unreal"] .trow:not(.in-unreal){display:none}.steplist[data-f="firmware"] .trow:not(.in-firmware){display:none}.steplist[data-f="look"] .trow:not(.in-look){display:none}.steplist[data-f="sound"] .trow:not(.in-sound){display:none}.steplist[data-f="network"] .trow:not(.in-network){display:none}.steplist[data-f="tools"] .trow:not(.in-tools){display:none}
+.ar-physics{--c:var(--s1)}.ar-unreal{--c:var(--s2)}.ar-ai{--c:var(--s5)}.ar-content{--c:var(--s3)}.ar-tools{--c:var(--muted)}
+.steplist[data-f="physics"] .trow:not(.in-physics){display:none}.steplist[data-f="unreal"] .trow:not(.in-unreal){display:none}.steplist[data-f="ai"] .trow:not(.in-ai){display:none}.steplist[data-f="content"] .trow:not(.in-content){display:none}.steplist[data-f="tools"] .trow:not(.in-tools){display:none}
