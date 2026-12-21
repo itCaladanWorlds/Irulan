@@ -663,7 +663,7 @@
       if (!rows.length) return;
       h += '<h2 class="glab">' + esc(g[0]) + '</h2><div class="card rows mrows">' + rows.map(function (n) { return row('#/shelf/' + encodeURIComponent(n), '<i class="dot' + hue(n) + '"></i>', n, by[n] ? by[n].pages.length : 0, NOTE[n]); }).join('') + '</div>';
     });
-    h += '<h2 class="glab">Numbers</h2><div class="card rows mrows">' + row('#/bench', '<i class="dot"></i>', 'Benchmarks', null, 'The gate numbers measured so far.') + row('#/looks', '<i class="dot"></i>', 'Looks', null, 'Pictures that need your eye: Good or Needs work.') + row('#/machines', '<i class="dot"></i>', 'Machines', null, 'What each workspace is doing now: free, working or waiting.') + '</div>';
+    h += '<h2 class="glab">Numbers</h2><div class="card rows mrows">' + row('#/bench', '<i class="dot"></i>', 'Benchmarks', null, 'The gate numbers measured so far.') + row('#/looks', '<i class="dot"></i>', 'Looks', null, 'Pictures that need your eye: Good or Needs work.') + '</div>';
     var u = state.user || '';
     h += '<div class="mwho"><span class="note">Signed in as ' + esc(u) + '</span><button class="btn q" id="out2">Sign out</button></div>';
     $('view').innerHTML = h;
@@ -690,19 +690,7 @@
     el.innerHTML = '<div class="bar flush"><h2>Machines</h2></div><div class="mlist">' + rows + '</div>' +
       (rev.length ? '<p class="note mrev">In review or in its checks, no builder needed: ' + esc(rev.join(', ')) + '. A builder is free when nothing new can start until one of these lands.</p>' : '');
   }
-  function machinesView() {
-    rail('machines'); document.title = 'Machines · Irulan';
-    $('view').innerHTML = '<h1>Machines</h1><p class="sub">What each workspace is doing now. Reviews run read-only beside them and take no workspace. From Mentat; it refreshes every 30 seconds.</p><section class="card needs machines" id="machines"><p class="note">Reading Mentat…</p></section>';
-    function load() {
-      if (!$('machines') || location.hash !== '#/machines') return;
-      sb.schema('work').from('items').select('id,title,status,waiting_on,fields').is('archived_at', null).eq('kind', 'task').limit(1000).then(function (r) {
-        if (!$('machines')) return;
-        if (r.error || !r.data) { $('machines').innerHTML = '<p class="note err">Mentat could not be read just now.</p>'; return; }
-        machines($('machines'), r.data); setTimeout(load, 30000);
-      });
-    }
-    load();
-  }
+
   var refreshNow = null, lookCache = {};
   var LOOKSTATE = { waiting: ['doing', 'Waiting for you'], good: ['yes', 'Good'], 'needs-work': ['no', 'Needs work'] };
   function lookList() { return state.index.pages.filter(function (p) { return Looks.isLook(p.path); }); }
@@ -835,7 +823,7 @@
     if (!h) return home();
     if (h === 'bench') return bench();
     if (h === 'looks') return looksView();
-    if (h === 'machines') return machinesView();
+    if (h === 'machines') { location.replace('#/'); return; }
     if (h === 'runs') return runs();
     if (h.indexOf('run/') === 0) return run(decodeURIComponent(h.slice(4)));
     if (h === 'menu') return menu();
