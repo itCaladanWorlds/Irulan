@@ -213,7 +213,7 @@
     var rest = shelves().filter(function (x) { return !used[x.name]; });
     if (rest.length) { h += '<div class="sep"></div>'; rest.forEach(function (x) { h += '<a class="it' + (on === x.name ? ' on' : '') + '" href="#/shelf/' + encodeURIComponent(x.name) + '"><i class="dot' + hue(x.name) + '"></i>' + esc(x.name) + '<span>' + x.pages.length + '</span></a>'; }); }
     var u = state.user || '';
-    h += '<div class="who"><i class="av">' + esc(u.charAt(0).toUpperCase()) + '</i><span title="' + esc(u) + '">' + esc(u.split('@')[0]) + '</span><button id="out">Sign out</button></div>';
+    h += '<div class="who"><i class="av">' + esc(u.charAt(0).toUpperCase()) + '</i><span title="' + esc(u) + '">' + esc((function (n) { return n.charAt(0).toUpperCase() + n.slice(1); })(u.split('@')[0])) + '</span><button id="out">Sign out</button></div>';
     $('rail').innerHTML = h;
     looksBadge().then(function (n) { var el = $('looks-n'); if (el) { el.textContent = n || ''; el.className = n ? 'ln on' : 'ln'; } var t = $('looks-tn'); if (t) { t.textContent = n || ''; t.className = n ? 'ln on' : 'ln'; } });
     // On a phone the menu is a bar of four tabs at the bottom, like Mentat's; More lists the shelves, Benchmarks and sign-out.
