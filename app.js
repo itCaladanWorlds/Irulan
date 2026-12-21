@@ -266,7 +266,7 @@
       var all = r.data.filter(function (t) { return t.status !== 'dropped'; }), byId = {}; all.forEach(function (t) { byId[t.id] = t; });
       var mine = all.filter(function (t) { return t.status === 'waiting'; }).sort(function (a, b) { return idNum(briefId(a)) - idNum(briefId(b)); });
       $('needs').innerHTML = '<div class="bar flush"><h2>Needs you</h2><span class="big' + (mine.length ? ' on' : '') + '">' + mine.length + '</span><span class="sp"></span>' + more + '</div>' +
-        (mine.length ? '<div class="nlist">' + mine.map(function (t) { var id = briefId(t), b = id && pathFor('tasks/alpha/' + id + '-'); var inner = '<span class="id">' + esc(id) + '</span><b>' + esc((t.title || '').replace(new RegExp('^' + id + '\\s+'), '')) + '</b>' + (t.waiting_on ? '<span class="s">' + esc(t.waiting_on) + '</span>' : ''); return b ? '<a href="' + link(b) + '">' + inner + '</a>' : '<div>' + inner + '</div>'; }).join('') + '</div>'
+        (mine.length ? '<div class="nlist">' + mine.map(function (t) { var id = briefId(t), b = id && pathFor('tasks/alpha/' + id + '-'); var inner = '<span class="id">' + esc(id) + '</span><b>' + esc((t.title || '').replace(new RegExp('^' + id + '\\s+'), '')) + areaTag(t) + '</b>' + (t.waiting_on ? '<span class="s">' + esc(t.waiting_on) + '</span>' : ''); return b ? '<a href="' + link(b) + '">' + inner + '</a>' : '<div>' + inner + '</div>'; }).join('') + '</div>'
           : '<p class="none">Nothing waits for you right now. BUILD asks in its tab when an approval is due.</p>');
       var prog = {}, by_ = {}; all.forEach(function (t) { var g = t.fields && t.fields.gate; if (g) (by_[g] = by_[g] || []).push(t); });
       Object.keys(by_).forEach(function (g) { var ts = by_[g]; prog[g] = { done: ts.filter(function (t) { return t.status === 'done'; }).length, total: ts.length }; });
@@ -295,6 +295,11 @@
   function pathFor(prefix) { if (!state.index) return null; var p = state.index.pages.filter(function (x) { return x.path.indexOf(prefix) === 0; })[0]; return p ? p.path : null; }
   function day(t) { if (!t) return ''; var d = new Date(t); return isNaN(d) ? '' : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }); }
   function stepNo(g) { return /^G(\d+)$/.test(g || '') ? 'Step ' + g.slice(1) : g; }
+  /* What kind of work a task is: Mentat's fields.area, one of AREAS. A task without one shows no tag. */
+  var AREAS = [['physics', 'Physics'], ['unreal', 'Unreal'], ['firmware', 'Firmware'], ['look', 'Look'], ['sound', 'Sound'], ['network', 'Network'], ['tools', 'Tools']];
+  var AREA = {}; AREAS.forEach(function (a) { AREA[a[0]] = a[1]; });
+  function areaOf(t) { var a = String((t.fields || {}).area || '').toLowerCase(); return AREA[a] ? a : ''; }
+  function areaTag(t) { var a = areaOf(t); return a ? ' <span class="area ar-' + a + '">' + AREA[a] + '</span>' : ''; }
 
   function stepView(want) {
     rail('steps');
@@ -303,6 +308,7 @@
     var curIdx = -1; gates.forEach(function (g, i) { if (curIdx < 0 && (g.status || '').toLowerCase().indexOf('passed') !== 0) curIdx = i; });
     var open = want || (gates[curIdx] || {}).gate;
     var h = '<h1>Steps</h1><p class="sub">Every task of each step, with where it stands. Status comes from Mentat; open a task for its brief, or for its record once it is done.</p>';
+    h += '<div class="chips" id="areachips"><a href="#" data-a="" class="on">All</a>' + AREAS.map(function (a) { return '<a href="#" data-a="' + a[0] + '">' + a[1] + '</a>'; }).join('') + '</div>';
     h += '<div id="stepnote"><p class="note">Reading Mentat…</p></div><div class="steplist">';
     gates.forEach(function (g, i) {
       var passed = (g.status || '').toLowerCase().indexOf('passed') === 0;
@@ -311,6 +317,12 @@
     });
     h += '</div>';
     $('view').innerHTML = h;
+    $('areachips').addEventListener('click', function (e) {
+      var a = e.target.closest && e.target.closest('a[data-a]'); if (!a) return; e.preventDefault();
+      this.querySelectorAll('a').forEach(function (x) { x.classList.toggle('on', x === a); });
+      var f = a.getAttribute('data-a'), list = document.querySelector('.steplist');
+      if (f) { list.setAttribute('data-f', f); document.querySelectorAll('.stepsec').forEach(function (d) { d.open = true; }); } else list.removeAttribute('data-f');
+    });
     var sec = want && document.getElementById('sec-' + want); if (sec && sec.scrollIntoView) sec.scrollIntoView({ block: 'start' });
 
     Promise.all([
@@ -338,8 +350,9 @@
           var title = (t.title || '').replace(new RegExp('^' + id + '\\s+'), '');
           var target = (k === 'done' && id && pathFor('docs/records/' + id + '.md')) || (id && pathFor('tasks/alpha/' + id + '-'));
           var why = k === 'done' ? day(t.finished_on) : k === 'waiting' ? (t.waiting_on || '') : k === 'blocked' ? 'Starts after ' + (waitsFor[t.id] || []).sort(function (a, b) { return idNum(a) - idNum(b); }).join(', ') : '';
-          var inner = '<span class="id">' + esc(id) + '</span><b>' + esc(title) + '</b><span class="tagl ' + tg[1] + '">' + tg[0] + '</span>' + (why ? '<span class="s">' + esc(why) + '</span>' : '');
-          return target ? '<a class="trow" href="' + link(target) + '">' + inner + '</a>' : '<div class="trow">' + inner + '</div>';
+          var inner = '<span class="id">' + esc(id) + '</span><b>' + esc(title) + areaTag(t) + '</b><span class="tagl ' + tg[1] + '">' + tg[0] + '</span>' + (why ? '<span class="s">' + esc(why) + '</span>' : '');
+          var cls = 'trow' + (areaOf(t) ? ' in-' + areaOf(t) : '');
+          return target ? '<a class="' + cls + '" href="' + link(target) + '">' + inner + '</a>' : '<div class="' + cls + '">' + inner + '</div>';
         }).join('');
       });
     }).catch(function (e) { if ($('stepnote')) $('stepnote').innerHTML = '<p class="note err">Mentat could not be read just now (' + esc((e && e.message) || e) + ').</p>'; });
