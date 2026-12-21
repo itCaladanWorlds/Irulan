@@ -196,13 +196,12 @@
   function rail(on, here) {
     var by = {}; shelves().forEach(function (x) { by[x.name] = x; });
     var h = '<a class="brand" href="#/"><img class="mark" src="icon.svg" alt="">Irulan</a>' +
-      '<a class="it' + (on === 'home' ? ' on' : '') + '" href="#/">' + ico(ICON.home) + 'Home</a><a class="it' + (on === 'steps' ? ' on' : '') + '" href="#/step" title="Every task of each step: done, being built, still to do">' + ico(ICON.steps) + 'Steps</a>';
+      '<a class="it' + (on === 'home' ? ' on' : '') + '" href="#/">' + ico(ICON.home) + 'Today</a><a class="it' + (on === 'steps' ? ' on' : '') + '" href="#/step" title="Every task of each step: done, being built, still to do">' + ico(ICON.steps) + 'Steps</a>';
     // The wiki is one item, like Home and Steps, so the plan and reference shelves never move down as it grows; its chapters are listed on the wiki pages.
-    var w = wiki();
-    if (w.root || w.chapters.length) h += '<a class="it' + (on === 'Wiki' ? ' on' : '') + '" href="' + (w.root ? link(w.root.path) : link(w.chapters[0].path)) + '" title="' + esc(NOTE.Wiki) + '">' + ico(ICON.wiki) + 'Wiki</a>';
     h += '<a class="it' + (on === 'bench' ? ' on' : '') + '" href="#/bench">' + ico(ICON.bench) + 'Benchmarks</a>';
     h += '<a class="it' + (on === 'looks' ? ' on' : '') + '" href="#/looks" title="Pictures that need your eye: look, then press Good or Needs work">' + ico(ICON.looks) + 'Looks<span id="looks-n" class="ln"></span></a>';
-    h += '<a class="it' + (on === 'machines' ? ' on' : '') + '" href="#/machines" title="What each workspace is doing now">' + ico(ICON.bench) + 'Machines</a>';
+    var w = wiki();
+    if (w.root || w.chapters.length) h += '<a class="it' + (on === 'Wiki' ? ' on' : '') + '" href="' + (w.root ? link(w.root.path) : link(w.chapters[0].path)) + '" title="' + esc(NOTE.Wiki) + '">' + ico(ICON.wiki) + 'Wiki</a>';
     // The look pages are a shelf of their own in the index; the Looks item above already lists them, so the shelf is not shown twice.
     var used = { Wiki: 1, Looks: 1 };
     GROUPS.forEach(function (g) {
@@ -219,7 +218,7 @@
     looksBadge().then(function (n) { var el = $('looks-n'); if (el) { el.textContent = n || ''; el.className = n ? 'ln on' : 'ln'; } var t = $('looks-tn'); if (t) { t.textContent = n || ''; t.className = n ? 'ln on' : 'ln'; } });
     // On a phone the menu is a bar of four tabs at the bottom, like Mentat's; More lists the shelves, Benchmarks and sign-out.
     var tab = on === 'home' ? 'home' : on === 'steps' ? 'steps' : on === 'Wiki' ? 'wiki' : on === 'looks' ? 'looks' : 'more';
-    var TABS = [['home', '#/', ICON.home, 'Home'], ['steps', '#/step', ICON.steps, 'Steps'], ['wiki', w.root ? link(w.root.path) : '#/menu', ICON.wiki, 'Wiki'], ['looks', '#/looks', ICON.looks, 'Looks<i id="looks-tn" class="ln"></i>'], ['more', '#/menu', ICON.more, 'More']];
+    var TABS = [['home', '#/', ICON.home, 'Today'], ['steps', '#/step', ICON.steps, 'Steps'], ['wiki', w.root ? link(w.root.path) : '#/menu', ICON.wiki, 'Wiki'], ['looks', '#/looks', ICON.looks, 'Looks<i id="looks-tn" class="ln"></i>'], ['more', '#/menu', ICON.more, 'More']];
     $('tabs').innerHTML = TABS.map(function (t) { return '<a class="' + (t[0] === tab ? 'on' : '') + '" href="' + t[1] + '"' + (t[0] === tab ? ' aria-current="page"' : '') + '>' + ico(t[2]) + '<span>' + t[3] + '</span></a>'; }).join('');
     $('out').addEventListener('click', function () { sb.auth.signOut().then(function () { location.hash = ''; showGate('You are signed out.'); }); });
   }
@@ -233,7 +232,9 @@
     var site = state.index.site || {}, gates = site.gates || [];
     var curIdx = -1; gates.forEach(function (g, i) { if (curIdx < 0 && (g.status || '').toLowerCase().indexOf('passed') !== 0) curIdx = i; });
     var cur = gates[curIdx];
-    var h = '<h1>Home</h1>' + stamp();
+    var dateLine = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date());
+    document.title = 'Today · Irulan';
+    var h = '<p class="note today-date">' + esc(dateLine) + '</p><h1>Today</h1><p class="sub" id="todayline">Reading Mentat…</p>' + stamp();
     h += '<a class="card looksnote" id="lookshome" href="#/looks" hidden></a>';
     h += '<section class="card needs" id="needs"><div class="bar flush"><h2>Needs you</h2></div><p class="note">Reading Mentat…</p></section>';
     h += '<section class="card needs machines" id="machines"><div class="bar flush"><h2>Machines</h2></div><p class="note">Reading Mentat…</p></section>';
@@ -268,6 +269,7 @@
       if (r.error || !r.data) { $('needs').innerHTML = '<div class="bar flush"><h2>Needs you</h2></div><p class="note err">Mentat could not be read just now. ' + more + '</p>'; return; }
       var all = r.data.filter(function (t) { return t.status !== 'dropped'; }), byId = {}; all.forEach(function (t) { byId[t.id] = t; });
       var mine = all.filter(function (t) { return t.status === 'waiting'; }).sort(function (a, b) { return idNum(briefId(a)) - idNum(briefId(b)); });
+      if ($('todayline')) { var bld = all.filter(function (t) { return t.status === 'doing'; }).length; $('todayline').textContent = (mine.length ? (mine.length === 1 ? 'One thing waits for you' : mine.length + ' things wait for you') : 'Nothing is waiting on you right now') + (bld ? ', and ' + bld + ' ' + (bld === 1 ? 'task is' : 'tasks are') + ' being built.' : '.'); }
       $('needs').innerHTML = '<div class="bar flush"><h2>Needs you</h2><span class="big' + (mine.length ? ' on' : '') + '">' + mine.length + '</span><span class="sp"></span>' + more + '</div>' +
         (mine.length ? '<div class="nlist">' + mine.map(function (t) { var id = briefId(t), b = id && pathFor('tasks/alpha/' + id + '-'); var inner = '<span class="id">' + esc(id) + '</span><b>' + esc((t.title || '').replace(new RegExp('^' + id + '\\s+'), '')) + areaTag(t) + '</b>' + (t.waiting_on ? '<span class="s">' + esc(t.waiting_on) + '</span>' : ''); return b ? '<a href="' + link(b) + '">' + inner + '</a>' : '<div>' + inner + '</div>'; }).join('') + '</div>'
           : '<p class="none">Nothing waits for you right now. BUILD asks in its tab when an approval is due.</p>');
