@@ -296,9 +296,9 @@
   function day(t) { if (!t) return ''; var d = new Date(t); return isNaN(d) ? '' : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }); }
   function stepNo(g) { return /^G(\d+)$/.test(g || '') ? 'Step ' + g.slice(1) : g; }
   /* What kind of work a task is: Mentat's fields.area, one of AREAS. A task without one shows no tag. */
-  var AREAS = [['physics', 'Physics'], ['unreal', 'Unreal'], ['ai', 'AI'], ['content', 'Content'], ['tools', 'Tools']];
+  var AREAS = [['physics', 'Physics'], ['unreal', 'Unreal'], ['ai', 'AI'], ['server', 'Server'], ['content', 'Content'], ['tools', 'Tools']];
   var AREA = {}; AREAS.forEach(function (a) { AREA[a[0]] = a[1]; });
-  var AREA_ALIAS = { firmware: 'physics', network: 'unreal', look: 'content', sound: 'content', visuals: 'content', worlds: 'content' };
+  var AREA_ALIAS = { firmware: 'physics', network: 'server', backend: 'server', look: 'content', sound: 'content', visuals: 'content', worlds: 'content' };
   function areaOf(t) { var a = String((t.fields || {}).area || '').toLowerCase(); a = AREA_ALIAS[a] || a; return AREA[a] ? a : ''; }
   function areaTag(t) { var a = areaOf(t); return a ? ' <span class="area ar-' + a + '">' + AREA[a] + '</span>' : ''; }
 

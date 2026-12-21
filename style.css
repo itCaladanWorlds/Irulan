@@ -212,5 +212,5 @@ figure.pic.zoom{position:fixed;inset:0;z-index:50;margin:0!important;background:
 
 /* Area tags: the shared base (Physics, Unreal, AI), the content on top (Content), and the workshop (Tools) */
 .area{display:inline-block;vertical-align:1px;margin-left:8px;font-size:11px;font-weight:600;padding:1px 7px;border-radius:99px;color:var(--c);background:color-mix(in srgb,var(--c) 13%,transparent);white-space:nowrap}
-.ar-physics{--c:var(--s1)}.ar-unreal{--c:var(--s2)}.ar-ai{--c:var(--s5)}.ar-content{--c:var(--s3)}.ar-tools{--c:var(--muted)}
-.steplist[data-f="physics"] .trow:not(.in-physics){display:none}.steplist[data-f="unreal"] .trow:not(.in-unreal){display:none}.steplist[data-f="ai"] .trow:not(.in-ai){display:none}.steplist[data-f="content"] .trow:not(.in-content){display:none}.steplist[data-f="tools"] .trow:not(.in-tools){display:none}
+.ar-physics{--c:var(--s1)}.ar-unreal{--c:var(--s2)}.ar-ai{--c:var(--s5)}.ar-server{--c:var(--s4)}.ar-content{--c:var(--s3)}.ar-tools{--c:var(--muted)}
+.steplist[data-f="physics"] .trow:not(.in-physics){display:none}.steplist[data-f="unreal"] .trow:not(.in-unreal){display:none}.steplist[data-f="ai"] .trow:not(.in-ai){display:none}.steplist[data-f="server"] .trow:not(.in-server){display:none}.steplist[data-f="content"] .trow:not(.in-content){display:none}.steplist[data-f="tools"] .trow:not(.in-tools){display:none}
