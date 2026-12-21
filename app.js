@@ -202,7 +202,9 @@
     if (w.root || w.chapters.length) h += '<a class="it' + (on === 'Wiki' ? ' on' : '') + '" href="' + (w.root ? link(w.root.path) : link(w.chapters[0].path)) + '" title="' + esc(NOTE.Wiki) + '">' + ico(ICON.wiki) + 'Wiki</a>';
     h += '<a class="it' + (on === 'bench' ? ' on' : '') + '" href="#/bench">' + ico(ICON.bench) + 'Benchmarks</a>';
     h += '<a class="it' + (on === 'looks' ? ' on' : '') + '" href="#/looks" title="Pictures that need your eye: look, then press Good or Needs work">' + ico(ICON.looks) + 'Looks<span id="looks-n" class="ln"></span></a>';
-    var used = { Wiki: 1 };
+    h += '<a class="it' + (on === 'machines' ? ' on' : '') + '" href="#/machines" title="What each workspace is doing now">' + ico(ICON.bench) + 'Machines</a>';
+    // The look pages are a shelf of their own in the index; the Looks item above already lists them, so the shelf is not shown twice.
+    var used = { Wiki: 1, Looks: 1 };
     GROUPS.forEach(function (g) {
       var rows = g[1].filter(function (n) { return by[n] || g[0] === 'The plan'; });
       if (!rows.length) return;
