@@ -1,5 +1,6 @@
 /* Looks: pictures that need Eugenio's eye.
    A look is an ordinary plan page under docs/looks/ with its pictures beside it (img/name.jpg). Its front matter says
+   kind: look and
    answer: waiting | good | needs-work. The Looks tab shows each look; the Good and Needs work buttons add a line to the
    page's "Your answer" section and set `answer:`, through the same edit request every page edit uses, so the answer is
    saved in the plan file (git) on the Mac mini, with the time and a note. PLAN reads it from there.
@@ -23,7 +24,15 @@
     var m = FRONT.exec(body || '');
     if (!m) return '';
     var l = new RegExp('^' + name + ':[ \\t]*(.*)$', 'm').exec(m[1]);
-    return l ? l[1].trim() : '';
+    var v = l ? l[1].trim() : '', q = /^(["'])([\s\S]*)\1$/.exec(v);
+    return q ? q[2] : v;
+  }
+
+  // Only a page that says `kind: look` asks for an answer. Anything else in the folder (a table, a plan, a shopping list)
+  // is a page to read. A page with no kind: counts as a look only if it carries an answer: line.
+  function asks(body) {
+    var k = fieldOf(body, 'kind').toLowerCase();
+    return k ? k === 'look' : /^answer:/m.test((FRONT.exec(body || '') || ['', ''])[1]);
   }
 
   // The first picture the page shows, as a path beside the page, for the list's thumbnail.
@@ -70,6 +79,6 @@
     return '---\n' + front.join('\n') + '\n---\n' + rest;
   }
 
-  root.Looks = { DIR: DIR, isLook: isLook, answerOf: answerOf, fieldOf: fieldOf, firstImage: firstImage, answers: answers, withAnswer: withAnswer, stamp: stamp };
+  root.Looks = { DIR: DIR, isLook: isLook, asks: asks, answerOf: answerOf, fieldOf: fieldOf, firstImage: firstImage, answers: answers, withAnswer: withAnswer, stamp: stamp };
   if (typeof module !== 'undefined' && module.exports) module.exports = root.Looks;
 })(typeof window !== 'undefined' ? window : globalThis);

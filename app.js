@@ -434,10 +434,10 @@
       if (!p) return missing();
       if (p.shelf === 'Wiki') return guide(p, frag);
       rail(p.shelf);
-      var r = render(p);
+      var r = render(p), asks = Looks.isLook(p.path) && Looks.asks(p.body);
       $('view').innerHTML = '<div class="bar"><a class="meta" href="#/shelf/' + encodeURIComponent(p.shelf) + '">' + tag(p.shelf) + '</a><span class="meta">›</span><span class="meta" id="pid">' + (idOf(p.path) ? '<span class="pchip">' + esc(idOf(p.path)) + '</span> ' + kindOf(p.path) : esc(p.path)) + '</span><span class="meta">· changed ' + esc(when(p.changed_at)) + '</span></div>' +
-        (Looks.isLook(p.path) ? lookHint(p) : '') + '<div id="reqs"></div><div id="tool"></div>' +
-        '<div class="doc" id="doc"><article class="card">' + r.html + '</article>' + (r.toc.length > 2 ? '<aside class="toc"><div class="lab">On this page</div>' + r.toc.map(function (t) { return '<a class="l' + t.n + '" href="' + link(p.path, t.id) + '">' + esc(t.t) + '</a>'; }).join('') + '</aside>' : '') + '</div>' + (Looks.isLook(p.path) ? lookPanel(p) : '');
+        (asks ? lookHint(p) : '') + '<div id="reqs"></div><div id="tool"></div>' +
+        '<div class="doc" id="doc"><article class="card">' + r.html + '</article>' + (r.toc.length > 2 ? '<aside class="toc"><div class="lab">On this page</div>' + r.toc.map(function (t) { return '<a class="l' + t.n + '" href="' + link(p.path, t.id) + '">' + esc(t.t) + '</a>'; }).join('') + '</aside>' : '') + '</div>' + (asks ? lookPanel(p) : '');
       $('acts').innerHTML = badge(p.shelf) + '<button class="btn q" id="b-ask" title="Ask Claude to change this page or add a diagram"><span class="lg">Ask Claude</span><span class="sh">Ask</span></button><button class="btn q" id="b-pic" title="Add a picture to this page"><span class="lg">Add picture</span><span class="sh">Picture</span></button><button class="btn q" id="b-agent" title="Copy this page and the section you are reading, with where it lives, to paste into an agent"><span class="lg">For an agent</span><span class="sh">Agent</span></button><button class="btn" id="b-edit">Edit</button>';
       var hooks = agentHooks(p, $('view').querySelector('article'));
       if (window.Diagrams) Diagrams.enhance($('view').querySelector('article'), hooks);
@@ -445,7 +445,7 @@
       document.title = p.title + ' · Irulan';
       if (idOf(p.path)) stepMap().then(function (m) { var g = m[idOf(p.path)]; if (g && $('pid')) $('pid').insertAdjacentHTML('beforeend', ' · <a href="#/step/' + encodeURIComponent(g) + '">' + esc(stepNo(g)) + '</a>' + areaChip(pageArea(p.path, m))); });
       tools(p, r.toc);
-      if (Looks.isLook(p.path)) lookPanelInit(p);
+      if (asks) lookPanelInit(p);
       var el = frag && document.getElementById(frag); if (el) el.scrollIntoView(); else window.scrollTo(0, 0);
     }).catch(fail);
   }
@@ -699,14 +699,14 @@
     var key = ip.path + '@' + ip.changed_at;
     return lookCache[key] = lookCache[key] || rpc('irulan_page', { path: ip.path }).then(function (p) {
       if (!p) return null;
-      return { path: p.path, title: p.title, changed_at: p.changed_at, answer: Looks.answerOf(p.body), desc: Looks.fieldOf(p.body, 'description'),
-        img: Looks.firstImage(p.body, function (src) { return resolve(p.path, src); }), last: Looks.answers(p.body).slice(-1)[0] || '' };
+      return { path: p.path, title: p.title, changed_at: p.changed_at, asks: Looks.asks(p.body), answer: Looks.answerOf(p.body), desc: Looks.fieldOf(p.body, 'description'),
+        img: Looks.firstImage(p.body, function (src) { return resolve(p.path, src); }), last: (Looks.answers(p.body).slice(-1)[0] || '').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1') };
     }).catch(function () { delete lookCache[key]; return null; });
   }
   function looksBadge() {
     var ps = lookList();
     if (!ps.length) return Promise.resolve(0);
-    return Promise.all(ps.map(lookInfo)).then(function (all) { return all.filter(function (x) { return x && x.answer === 'waiting'; }).length; }).catch(function () { return 0; });
+    return Promise.all(ps.map(lookInfo)).then(function (all) { return all.filter(function (x) { return x && x.asks && x.answer === 'waiting'; }).length; }).catch(function () { return 0; });
   }
   function lookPill(a) { var s = LOOKSTATE[a] || LOOKSTATE.waiting; return '<span class="pill ' + s[0] + '">' + s[1] + '</span>'; }
   function looksView() {
@@ -724,10 +724,11 @@
           '<div class="lf">' + lookPill(x.answer) + '<span class="note">' + esc(when(x.changed_at)) + '</span></div>' +
           (x.last ? '<div class="note la">' + esc(x.last) + '</div>' : '') + '</a>';
       };
-      var wait = all.filter(function (x) { return x.answer === 'waiting'; }), done = all.filter(function (x) { return x.answer !== 'waiting'; });
+      var read = all.filter(function (x) { return !x.asks; }), wait = all.filter(function (x) { return x.asks && x.answer === 'waiting'; }), done = all.filter(function (x) { return x.asks && x.answer !== 'waiting'; });
       $('looks-body').innerHTML =
         '<h2>Waiting for you <span class="note">' + wait.length + '</span></h2>' + (wait.length ? '<div class="grid looks">' + wait.map(card).join('') + '</div>' : '<p class="note">Nothing is waiting for your eye.</p>') +
-        (done.length ? '<h2>Answered <span class="note">' + done.length + '</span></h2><div class="grid looks">' + done.map(card).join('') + '</div>' : '');
+        (done.length ? '<h2>Answered <span class="note">' + done.length + '</span></h2><div class="grid looks">' + done.map(card).join('') + '</div>' : '') +
+        (read.length ? '<h2>To read, no answer needed</h2><div class="card rows mrows">' + read.map(function (x) { return '<a href="' + link(x.path) + '"><i class="dot"></i><b>' + esc(x.title) + '</b>' + (x.desc ? '<span class="s">' + esc(x.desc) + '</span>' : '') + '</a>'; }).join('') + '</div>' : '');
       pics($('looks-body'));
     });
   }

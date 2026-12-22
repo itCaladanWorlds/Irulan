@@ -19,6 +19,14 @@ assert.strictEqual(L.answerOf('---\nanswer: good\n---\nx'), 'good');
 assert.strictEqual(L.answerOf('---\nanswer: banana\n---\nx'), 'waiting');
 assert.strictEqual(L.fieldOf(page, 'description'), 'Lighting stills');
 
+// only a page that says kind: look asks for an answer
+assert(L.asks(page));
+assert(!L.asks('---\nkind: reference\ndescription: "A table"\n---\n\n# Pipeline\n'));
+assert(!L.asks('---\nkind: reference\nanswer: waiting\n---\nx'));
+assert(L.asks('---\nanswer: waiting\n---\nx'));
+assert(!L.asks('no front matter'));
+assert.strictEqual(L.fieldOf('---\ndescription: "A table: tool, who"\n---\nx', 'description'), 'A table: tool, who');
+
 // thumbnail
 assert.strictEqual(L.firstImage(page, (s) => 'docs/looks/' + s), 'docs/looks/img/a.jpg');
 assert.strictEqual(L.firstImage('![x](https://example.com/a.jpg)', (s) => s), null);
