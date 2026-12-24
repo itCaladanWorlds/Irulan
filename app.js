@@ -676,6 +676,13 @@
   /* ---------- machines: what each workspace is doing ----------
      Read from Mentat: a task being built, reviewed or waiting carries fields.workspace (set by BUILD when it takes a workspace, cleared when it lets go). */
   var WORKSPACES = [['agent-hub', 'Builder 1', 'Mac mini'], ['agent-hub-2', 'Builder 2', 'Mac mini'], ['agent-hub-3', 'Look lane', 'Mac mini'], ['laptop', 'Laptop', 'Windows and Linux runs']];
+  // How long a task has held its place: Mentat's fields.place_since (UTC), written at each grab. Empty until the first grab with the new command.
+  function sinceText(iso, now) {
+    if (!iso) return null; var d = new Date(iso); if (isNaN(d)) return null;
+    var min = Math.floor(((now || Date.now()) - d.getTime()) / 60000); if (min < 0) return null;
+    var h = Math.floor(min / 60), txt = min < 1 ? 'just now' : h < 1 ? 'for ' + min + ' min' : h < 48 ? 'for ' + h + ' h' + (min % 60 && h < 12 ? ' ' + (min % 60) + ' min' : '') : 'for ' + Math.floor(h / 24) + ' days';
+    return { text: 'since ' + when(iso) + ', ' + txt, old: h >= 12 };
+  }
   function machines(el, all) {
     if (!el) return;
     var on = {}; (all || []).forEach(function (t) { var w = (t.fields || {}).workspace; if (w && t.status !== 'done' && t.status !== 'dropped') (on[w] = on[w] || []).push(t); });
@@ -683,6 +690,10 @@
       var ts = on[w[0]] || [], t = ts.filter(function (x) { return x.status === 'doing'; })[0] || ts[0];
       var st = !t ? ['Free', 'todo'] : t.status === 'doing' ? ['Working', 'doing'] : t.status === 'waiting' ? ['Waiting', 'waiting'] : ['Holding', 'todo'];
       var id = t ? briefId(t) : '', what = t ? '<b>' + esc(id) + '</b> ' + esc((t.title || '').replace(new RegExp('^' + id + '\\s+'), '')) + areaTag(t) + (t.status === 'waiting' && t.waiting_on ? '<span class="s">' + esc(t.waiting_on) + '</span>' : '') : '<span class="s">Nothing in it</span>';
+      var sn = t ? sinceText((t.fields || {}).place_since) : null;
+      if (sn) what += '<span class="s' + (sn.old ? ' mold' : '') + '">' + esc(sn.text) + (sn.old ? ': an old mark, check it' : '') + '</span>';
+      var also = ts.filter(function (x) { return x !== t; }).map(briefId).filter(Boolean);
+      if (also.length) what += '<span class="s mold">Also marked here: ' + esc(also.join(', ')) + '</span>';
       return '<div class="mrow"><span class="mname"><b>' + w[1] + '</b><span class="s">' + esc(w[0]) + ' · ' + w[2] + '</span></span><span class="mwhat">' + what + '</span><span class="tagl ' + st[1] + '">' + st[0] + '</span></div>';
     }).join('');
     // Shelved work in review or in its laptop checks holds no builder; say so, so free builders read as free for a reason.
