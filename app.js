@@ -428,6 +428,31 @@
     draw();
     stepMap().then(function (m) { steps = {}; s.pages.forEach(function (p) { steps[p.path] = stepOf(p, m); areas[p.path] = pageArea(p.path, m); }); if ($('sh-items')) draw(); });
   }
+  /* A brief opens on what Eugenio needs: its title, what waits for him (Mentat's note) and its "For Eugenio" section.
+     Everything else is the agents' text and stays folded under one line. */
+  function forYou(p, art) {
+    if (!art) return;
+    var kids = [].slice.call(art.children), h1 = kids.filter(function (k) { return k.tagName === 'H1'; })[0];
+    var start = kids.filter(function (k) { return k.tagName === 'H2' && /^For Eugenio/i.test(k.textContent.trim()); })[0];
+    // An older brief has no such section: then its opening lines, up to the first heading, are shown.
+    var mine = [], k = start ? start.nextElementSibling : (h1 ? h1.nextElementSibling : null);
+    while (k && k.tagName !== 'H2') { if (!k.classList.contains('front')) mine.push(k); k = k.nextElementSibling; }
+    if (!mine.length || !kids.some(function (x) { return x.tagName === 'H2' && x !== start; })) return;
+    var you = document.createElement('section'); you.className = 'foryou';
+    you.innerHTML = '<div class="lab">For you</div><div id="fy-wait"></div>';
+    mine.forEach(function (m) { you.appendChild(m); });
+    if (start) start.parentNode.removeChild(start);
+    var rest = document.createElement('details'); rest.className = 'agentpart'; rest.id = 'agentpart';
+    rest.innerHTML = '<summary>The full brief, for the agents</summary>';
+    [].slice.call(art.children).forEach(function (c) { if (c !== h1) rest.appendChild(c); });
+    art.appendChild(you); art.appendChild(rest);
+    var id = idOf(p.path); if (!id) return;
+    sb.schema('work').from('items').select('status,waiting_on').is('archived_at', null).eq('fields->>plan_id', id).limit(1).then(function (r) {
+      var t = r && r.data && r.data[0], el = $('fy-wait'); if (!el || !t) return;
+      if (t.status === 'waiting' && t.waiting_on) el.innerHTML = '<p class="fywait"><b>Waiting for you:</b> ' + esc(t.waiting_on.replace(/^Eugenio:\s*/, '')) + '</p>';
+      else el.innerHTML = '<p class="fynone">Nothing here waits for you right now.</p>';
+    });
+  }
   function page(path, frag) {
     $('view').innerHTML = '<p class="note">Loading…</p>';
     rpc('irulan_page', { path: path }).then(function (p) {
@@ -439,6 +464,7 @@
         (asks ? lookHint(p) : '') + '<div id="reqs"></div><div id="tool"></div>' +
         '<div class="doc" id="doc"><article class="card">' + r.html + '</article>' + (r.toc.length > 2 ? '<aside class="toc"><div class="lab">On this page</div>' + r.toc.map(function (t) { return '<a class="l' + t.n + '" href="' + link(p.path, t.id) + '">' + esc(t.t) + '</a>'; }).join('') + '</aside>' : '') + '</div>' + (asks ? lookPanel(p) : '');
       $('acts').innerHTML = badge(p.shelf) + '<button class="btn q" id="b-ask" title="Ask Claude to change this page or add a diagram"><span class="lg">Ask Claude</span><span class="sh">Ask</span></button><button class="btn q" id="b-pic" title="Add a picture to this page"><span class="lg">Add picture</span><span class="sh">Picture</span></button><button class="btn q" id="b-agent" title="Copy this page and the section you are reading, with where it lives, to paste into an agent"><span class="lg">For an agent</span><span class="sh">Agent</span></button><button class="btn" id="b-edit">Edit</button>';
+      if (p.path.indexOf('tasks/alpha/') === 0) forYou(p, $('view').querySelector('article'));
       var hooks = agentHooks(p, $('view').querySelector('article'));
       if (window.Diagrams) Diagrams.enhance($('view').querySelector('article'), hooks);
       pics($('view'));
@@ -446,7 +472,8 @@
       if (idOf(p.path)) stepMap().then(function (m) { var g = m[idOf(p.path)]; if (g && $('pid')) $('pid').insertAdjacentHTML('beforeend', ' · <a href="#/step/' + encodeURIComponent(g) + '">' + esc(stepNo(g)) + '</a>' + areaChip(pageArea(p.path, m))); });
       tools(p, r.toc);
       if (asks) lookPanelInit(p);
-      var el = frag && document.getElementById(frag); if (el) el.scrollIntoView(); else window.scrollTo(0, 0);
+      var el = frag && document.getElementById(frag); if (el && $('agentpart') && $('agentpart').contains(el)) $('agentpart').open = true;
+      if (el) el.scrollIntoView(); else window.scrollTo(0, 0);
     }).catch(fail);
   }
 
