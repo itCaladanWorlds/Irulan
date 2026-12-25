@@ -270,9 +270,11 @@
       var all = r.data.filter(function (t) { return t.status !== 'dropped'; }), byId = {}; all.forEach(function (t) { byId[t.id] = t; });
       var mine = all.filter(function (t) { return t.status === 'waiting'; }).sort(function (a, b) { return idNum(briefId(a)) - idNum(briefId(b)); });
       if ($('todayline')) { var bld = all.filter(function (t) { return t.status === 'doing'; }).length; $('todayline').textContent = (mine.length ? (mine.length === 1 ? 'One thing waits for you' : mine.length + ' things wait for you') : 'Nothing is waiting on you right now') + (bld ? ', and ' + bld + ' ' + (bld === 1 ? 'task is' : 'tasks are') + ' being built.' : '.'); }
+      mine.sort(function (x, y) { return KORD[askKind(x).k] - KORD[askKind(y).k] || idNum(briefId(x)) - idNum(briefId(y)); });
       $('needs').innerHTML = '<div class="bar flush"><h2>Needs you</h2><span class="big' + (mine.length ? ' on' : '') + '">' + mine.length + '</span><span class="sp"></span>' + more + '</div>' +
-        (mine.length ? '<div class="nlist">' + mine.map(function (t) { var id = briefId(t), b = id && pathFor('tasks/alpha/' + id + '-'); var inner = '<span class="id">' + esc(id) + '</span><b>' + esc((t.title || '').replace(new RegExp('^' + id + '\\s+'), '')) + areaTag(t) + '</b>' + (t.waiting_on ? '<span class="s">' + esc(t.waiting_on) + '</span>' : ''); return b ? '<a href="' + link(b) + '">' + inner + '</a>' : '<div>' + inner + '</div>'; }).join('') + '</div>'
+        (mine.length ? '<div class="nlist2">' + mine.map(needRow).join('') + '</div>'
           : '<p class="none">Nothing waits for you right now. BUILD asks in its tab when an approval is due.</p>');
+      needsInit($('needs'), mine);
       machines($('machines'), all);
       var prog = {}, by_ = {}; all.forEach(function (t) { var g = t.fields && t.fields.gate; if (g) (by_[g] = by_[g] || []).push(t); });
       Object.keys(by_).forEach(function (g) { var ts = by_[g]; prog[g] = { done: ts.filter(function (t) { return t.status === 'done'; }).length, total: ts.length, started: ts.some(function (t) { return t.status === 'done' || t.status === 'doing' || t.status === 'waiting'; }) }; });
@@ -700,6 +702,73 @@
 
 
   /* ---------- looks: pictures that need your eye (looks.js has the answer logic and its tests) ---------- */
+  /* ---------- needs you: each entry says what kind of thing it is and lets him act on it ----------
+     The kind is read from Mentat's waiting note. An approval shows its Terminal line to copy (a web page must never be able
+     to approve). A question takes Yes, No or a written answer, saved as one line in docs/records/ANSWERS.md through the
+     same edit request the Looks buttons use; PLAN reads it there. */
+  var ANSWERS = 'docs/records/ANSWERS.md', KORD = { approve: 0, ask: 1, look: 2, hands: 3 };
+  var KLAB = { approve: 'Approve in Terminal', ask: 'Yes or no', look: 'Look at it', hands: 'By hand' };
+  function askText(t) { return String(t.waiting_on || '').replace(/^Eugenio:\s*/, '').replace(/^needs you:\s*/i, ''); }
+  function askKind(t) {
+    var w = askText(t), m = /Approve shelf (\d+) with approve\.sh/i.exec(w);
+    if (m) return { k: 'approve', shelf: m[1] };
+    if (/\b(pictures?|ring|looks?|clips?|drafts? \([a-z]\))\b/i.test(w)) return { k: 'look' };
+    if (/\b(laptop|rules window|screen|order the|plug|sitting|password)\b/i.test(w)) return { k: 'hands' };
+    return { k: 'ask' };
+  }
+  function answered() { try { return JSON.parse(localStorage.getItem('irulan.answered') || '{}'); } catch (e) { return {}; } }
+  function answerKey(t) { return t.id + '|' + askText(t); }
+  function needRow(t, i) {
+    var id = briefId(t), b = id && pathFor('tasks/alpha/' + id + '-'), k = askKind(t), w = askText(t), act = '';
+    var head = '<span class="id">' + esc(id) + '</span><b>' + esc((t.title || '').replace(new RegExp('^' + id + '\\s+'), '')) + '</b>';
+    if (k.k === 'approve') {
+      act = '<div class="ncmd"><code id="nc-' + i + '">cd ~/p4/eugenio-edit &amp;&amp; ~/Git/Ix/tools/station/p4/approve.sh ' + esc(k.shelf) + ' ' + esc(id) + '</code><button class="btn q" data-copy="nc-' + i + '">Copy</button></div>' +
+        '<span class="s">Run it in a plain Terminal on the Mac mini, with your Perforce password. If BUILD gave you one joined line for several, use that one.</span>';
+    } else if (k.k === 'look') {
+      act = '<div class="nact"><a class="btn q" href="#/looks">Open Looks</a></div><span class="s">Look, then press Good or Needs work there.</span>';
+    } else if (k.k === 'hands') {
+      var wp = pathFor('docs/WAITING.md');
+      act = '<div class="nact">' + (wp ? '<a class="btn q" href="' + link(wp) + '">The steps</a>' : '') + '</div><span class="s">Only you can do this, at the machine. Nothing to answer here.</span>';
+    } else {
+      var a = answered()[answerKey(t)];
+      act = a ? '<p class="ndone">You answered: <b>' + esc(a.ans) + '</b>' + (a.note ? ', “' + esc(a.note) + '”' : '') + '. PLAN picks it up. <button class="lnk" data-again="' + i + '">Change</button></p>'
+        : '<div class="nact"><button class="btn" data-ans="yes" data-i="' + i + '">Yes</button><button class="btn q" data-ans="no" data-i="' + i + '">No</button><button class="btn q" data-write="' + i + '">Write an answer</button></div>' +
+          '<div class="nwrite" id="nw-' + i + '" hidden><textarea id="nt-' + i + '" rows="3" placeholder="Your answer, or the reason for a no"></textarea><div class="nact"><button class="btn" data-send="' + i + '">Send</button><button class="btn q" data-cancel="' + i + '">Cancel</button></div></div>';
+    }
+    return '<div class="nitem k-' + k.k + '"><div class="nh">' + (b ? '<a href="' + link(b) + '">' + head + '</a>' : '<span>' + head + '</span>') + '<span class="nk">' + KLAB[k.k] + '</span></div>' +
+      (w ? '<p class="nw">' + esc(w) + '</p>' : '') + act + '<p class="nmsg" id="nm-' + i + '" role="status"></p></div>';
+  }
+  function answerLine(t, ans, note, now) {
+    var u = (state.user || '').split('@')[0], who = u ? u.charAt(0).toUpperCase() + u.slice(1) : 'Eugenio';
+    var n = String(note || '').replace(/\s+/g, ' ').replace(/^[#>\-*\s]+/, '').trim().slice(0, 800), q = askText(t).replace(/\s+/g, ' ').slice(0, 160);
+    return '- ' + Looks.stamp(now) + ', ' + who.replace(/[^\w .-]/g, '') + ': ' + (briefId(t) || 'task ' + t.id) + ': ' + ans + (n ? '. ' + n : '') + ' (asked: ' + q + ')';
+  }
+  function needsInit(el, mine) {
+    function msg(i, t) { var m = $('nm-' + i); if (m) m.textContent = t || ''; }
+    function send(i, ans, note) {
+      var t = mine[i]; msg(i, 'Sending…');
+      el.querySelectorAll('[data-i="' + i + '"],[data-send="' + i + '"]').forEach(function (b) { b.disabled = true; });
+      rpc('irulan_page', { path: ANSWERS }).then(function (p) {
+        if (!p) throw new Error('The answers page is not online yet. Type this answer in the PLAN tab.');
+        var body = p.body.replace(/^\(none yet\)[ \t]*\n?/m, '').replace(/\s*$/, '') + '\n' + answerLine(t, ans, note, new Date()) + '\n';
+        return rpc('irulan_request', { kind: 'edit', path: ANSWERS, base_changed_at: p.changed_at, body: body });
+      }).then(function () {
+        try { var a = answered(); a[answerKey(t)] = { ans: ans, note: String(note || '').slice(0, 200), at: Date.now() }; localStorage.setItem('irulan.answered', JSON.stringify(a)); } catch (e) {}
+        if (refreshNow) refreshNow(); else msg(i, 'Sent. PLAN picks it up.');
+      }).catch(function (e) { el.querySelectorAll('[data-i="' + i + '"],[data-send="' + i + '"]').forEach(function (b) { b.disabled = false; }); msg(i, (e && e.message) || 'Could not send. Type the answer in the PLAN tab.'); });
+    }
+    el.querySelectorAll('[data-copy]').forEach(function (b) { b.addEventListener('click', function () {
+      var c = $(b.getAttribute('data-copy')), txt = c ? c.textContent : '';
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(function () { b.textContent = 'Copied'; setTimeout(function () { b.textContent = 'Copy'; }, 1500); }, function () { b.textContent = 'Select and copy'; });
+      else b.textContent = 'Select and copy';
+    }); });
+    el.querySelectorAll('[data-ans]').forEach(function (b) { b.addEventListener('click', function () { var i = +b.getAttribute('data-i'), ans = b.getAttribute('data-ans'); if (ans === 'no') { $('nw-' + i).hidden = false; $('nw-' + i).setAttribute('data-no', '1'); $('nt-' + i).focus(); msg(i, 'Say why, so PLAN knows what to change. Then Send.'); } else send(i, 'yes', ''); }); });
+    el.querySelectorAll('[data-write]').forEach(function (b) { b.addEventListener('click', function () { var i = +b.getAttribute('data-write'); $('nw-' + i).hidden = false; $('nw-' + i).removeAttribute('data-no'); $('nt-' + i).focus(); msg(i, ''); }); });
+    el.querySelectorAll('[data-cancel]').forEach(function (b) { b.addEventListener('click', function () { var i = +b.getAttribute('data-cancel'); $('nw-' + i).hidden = true; msg(i, ''); }); });
+    el.querySelectorAll('[data-send]').forEach(function (b) { b.addEventListener('click', function () { var i = +b.getAttribute('data-send'), v = $('nt-' + i).value.trim(), no = $('nw-' + i).hasAttribute('data-no'); if (!v) return msg(i, no ? 'Say why first.' : 'Write your answer first.'); send(i, no ? 'no' : 'answer', v); }); });
+    el.querySelectorAll('[data-again]').forEach(function (b) { b.addEventListener('click', function () { var t = mine[+b.getAttribute('data-again')]; try { var a = answered(); delete a[answerKey(t)]; localStorage.setItem('irulan.answered', JSON.stringify(a)); } catch (e) {} if (refreshNow) refreshNow(); }); });
+  }
+
   /* ---------- machines: what each workspace is doing ----------
      Read from Mentat: a task being built, reviewed or waiting carries fields.workspace (set by BUILD when it takes a workspace, cleared when it lets go). */
   var WORKSPACES = [['agent-hub', 'Builder 1', 'Mac mini'], ['agent-hub-2', 'Builder 2', 'Mac mini'], ['agent-hub-3', 'Look lane', 'Mac mini'], ['laptop', 'Laptop', 'Windows and Linux runs']];
