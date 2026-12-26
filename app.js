@@ -268,12 +268,15 @@
       var more = appr ? '<a href="' + link(appr) + '">The approvals list</a>' : '';
       if (r.error || !r.data) { $('needs').innerHTML = '<div class="bar flush"><h2>Needs you</h2></div><p class="note err">Mentat could not be read just now. ' + more + '</p>'; return; }
       var all = r.data.filter(function (t) { return t.status !== 'dropped'; }), byId = {}; all.forEach(function (t) { byId[t.id] = t; });
-      var mine = all.filter(function (t) { return t.status === 'waiting'; }).sort(function (a, b) { return idNum(briefId(a)) - idNum(briefId(b)); });
+      var isParked = function (t) { return /^PLAN:\s*parked/i.test(t.waiting_on || ''); };   // parked work waits for nobody: it is not a question
+      var parked = all.filter(function (t) { return t.status === 'waiting' && isParked(t); }).sort(function (a, b) { return idNum(briefId(a)) - idNum(briefId(b)); });
+      var mine = all.filter(function (t) { return t.status === 'waiting' && !isParked(t); }).sort(function (a, b) { return idNum(briefId(a)) - idNum(briefId(b)); });
       if ($('todayline')) { var bld = all.filter(function (t) { return t.status === 'doing'; }).length; $('todayline').textContent = (mine.length ? (mine.length === 1 ? 'One thing waits for you' : mine.length + ' things wait for you') : 'Nothing is waiting on you right now') + (bld ? ', and ' + bld + ' ' + (bld === 1 ? 'task is' : 'tasks are') + ' being built.' : '.'); }
       mine.sort(function (x, y) { return KORD[askKind(x).k] - KORD[askKind(y).k] || idNum(briefId(x)) - idNum(briefId(y)); });
       $('needs').innerHTML = '<div class="bar flush"><h2>Needs you</h2><span class="big' + (mine.length ? ' on' : '') + '">' + mine.length + '</span><span class="sp"></span>' + more + '</div>' +
         (mine.length ? '<div class="nlist2">' + mine.map(needRow).join('') + '</div>'
-          : '<p class="none">Nothing waits for you right now. BUILD asks in its tab when an approval is due.</p>');
+          : '<p class="none">Nothing waits for you right now. BUILD asks in its tab when an approval is due.</p>') +
+        (parked.length ? '<details class="parked"><summary>Parked, can wait: ' + parked.length + ' (nothing to answer)</summary><div class="card rows mrows">' + parked.map(function (t) { var id = briefId(t), b = id && pathFor('tasks/alpha/' + id + '-'); return '<a href="' + (b ? link(b) : '#/') + '"><i class="dot"></i><b>' + esc(id) + '</b><span class="s">' + esc((t.title || '').replace(new RegExp('^' + id + '\\s+'), '').replace(new RegExp('^' + id + '\\s+—\\s+'), '')) + '</span></a>'; }).join('') + '</div></details>' : '');
       needsInit($('needs'), mine);
       machines($('machines'), all);
       var prog = {}, by_ = {}; all.forEach(function (t) { var g = t.fields && t.fields.gate; if (g) (by_[g] = by_[g] || []).push(t); });
