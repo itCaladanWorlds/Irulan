@@ -280,3 +280,5 @@ figure.pic.zoom{position:fixed;inset:0;z-index:50;margin:0!important;background:
 .nlook{margin-top:10px}
 .nmach{margin-top:6px;border:1px solid var(--line);border-radius:var(--r);padding:0 10px}.nmach>summary{display:flex;align-items:center;gap:8px;min-height:44px;cursor:pointer;font-size:14px;list-style:none}.nmach>summary::-webkit-details-marker{display:none}.nmach>summary span:last-child{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.nmach[open]>summary span:last-child{white-space:normal}.nmach .ncard{border:0;padding:4px 2px 12px;background:none}.nmach .ncard .nctx,.nmach .ncard .nq{display:none}
 .intask .ncard{border-color:color-mix(in srgb,var(--warn) 55%,var(--line-strong));margin-bottom:12px}
+
+.nwrite textarea{height:44px;min-height:44px;max-height:40vh;resize:none;overflow-y:auto;font:15px/1.45 var(--font);padding:10px 12px}

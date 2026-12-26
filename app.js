@@ -845,7 +845,7 @@
       var a = answered()[answerKey(t)];
       act = a ? '<p class="ndone">You answered: <b>' + esc(a.ans) + '</b>' + (a.note ? ', “' + esc(a.note) + '”' : '') + '. <button class="lnk" data-again="' + i + '">Change</button></p>'
         : '<div class="nact"><button class="btn" data-ans="yes" data-i="' + i + '">Yes</button><button class="btn q" data-ans="no" data-i="' + i + '">No</button><button class="btn q" data-write="' + i + '">Write</button>' + (!inTask && !last ? '<span class="sp"></span><button class="lnk" data-skip="' + i + '">Later ›</button>' : '') + '</div>' +
-          '<div class="nwrite" id="nw-' + i + '" hidden><textarea id="nt-' + i + '" rows="3" placeholder="Your answer, or the reason for a no"></textarea><div class="nact"><button class="btn" data-send="' + i + '">Send</button><button class="btn q" data-cancel="' + i + '">Cancel</button></div></div>';
+          '<div class="nwrite" id="nw-' + i + '" hidden><textarea id="nt-' + i + '" rows="1" placeholder="Your answer, or the reason for a no"></textarea><div class="nact"><button class="btn" data-send="' + i + '">Send</button><button class="btn q" data-cancel="' + i + '">Cancel</button></div></div>';
     }
     var pp = s.page && pathFor(s.page), links = (b && !inTask ? '<a href="' + link(b) + '">Open the task ' + esc(id) + '</a>' : '') + (pp ? '<a href="' + link(pp) + '">Open the page</a>' : '');
     return '<div class="ncard k-' + k.k + '"><div class="nctx"><span class="nk">' + KLAB[k.k] + '</span>' + (id && !inTask ? '<span class="nt"><b>' + esc(id) + '</b> ' + esc(name) + '</span>' : '') + '</div>' +
@@ -895,6 +895,8 @@
         if (after) after(); else if (refreshNow) refreshNow(); else msg(i, 'Sent. PLAN picks it up.');
       }).catch(function (e) { el.querySelectorAll('[data-i="' + i + '"],[data-send="' + i + '"]').forEach(function (b) { b.disabled = false; }); msg(i, (e && e.message) || 'Could not send. Type the answer in the PLAN tab.'); });
     }
+    // The answer box starts as one line and grows with what is typed.
+    el.querySelectorAll('.nwrite textarea').forEach(function (ta) { ta.addEventListener('input', function () { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight + 2, Math.round(window.innerHeight * 0.4)) + 'px'; }); });
     el.querySelectorAll('[data-copy]').forEach(function (b) { b.addEventListener('click', function () {
       var c = $(b.getAttribute('data-copy')), txt = c ? c.textContent : '';
       if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(function () { b.textContent = 'Copied'; setTimeout(function () { b.textContent = 'Copy'; }, 1500); }, function () { b.textContent = 'Select and copy'; });
