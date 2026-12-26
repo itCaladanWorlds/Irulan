@@ -901,7 +901,15 @@
         if (!two[0].img || !two[1].img) { msg.textContent = 'One of the pictures has not loaded yet. Try again in a moment.'; return; }
         var box = document.createElement('div'); box.className = 'dg dg-cmp custom'; var view = document.createElement('div'); view.className = 'dg-cmpview';
         [two[1], two[0]].forEach(function (t, i) { var l = document.createElement('div'); l.className = 'dg-cmplayer ' + (i ? 'left' : 'right'); var im = t.img.cloneNode(false); im.removeAttribute('loading'); l.appendChild(im); var lab = document.createElement('span'); lab.className = 'dg-cmplab'; lab.textContent = t.n + (t.cap ? ': ' + t.cap.textContent.slice(0, 40) : ''); l.appendChild(lab); view.appendChild(l); });
-        box.appendChild(view); out.appendChild(box); modes(box, MODES.slice(1));
+        var grip = document.createElement('div'); grip.className = 'dg-cmpgrip'; grip.innerHTML = '<span class="dg-cmpknob"></span>'; view.appendChild(grip);
+        var L = view.querySelector('.dg-cmplayer.left'), R = view.querySelector('.dg-cmplayer.right'), dragging = false;
+        var put = function (v) { v = Math.max(0, Math.min(100, v)); L.style.clipPath = L.style.webkitClipPath = 'inset(0 ' + (100 - v) + '% 0 0)'; R.style.clipPath = R.style.webkitClipPath = 'inset(0 0 0 ' + v + '%)'; grip.style.left = v + '%'; };
+        var at = function (e) { var r = view.getBoundingClientRect(); put((e.clientX - r.left) / r.width * 100); };
+        view.addEventListener('pointerdown', function (e) { if (!box.classList.contains('m-handle')) return; dragging = true; try { view.setPointerCapture(e.pointerId); } catch (x) {} at(e); });
+        view.addEventListener('pointermove', function (e) { if (dragging && box.classList.contains('m-handle')) at(e); });
+        ['pointerup', 'pointercancel'].forEach(function (n) { view.addEventListener(n, function () { dragging = false; }); });
+        put(50); box.appendChild(view); out.appendChild(box); modes(box, MODES);
+        if (Math.abs(two[0].img.naturalWidth / two[0].img.naturalHeight - two[1].img.naturalWidth / two[1].img.naturalHeight) > 0.02) { var wn = document.createElement('p'); wn.className = 'note'; wn.textContent = 'These two have different shapes, so the handle cannot line them up exactly. Side by side may be clearer.'; box.appendChild(wn); }
       }); });
     }
     var note = $('la-note');
@@ -922,13 +930,13 @@
   }
   function lookPanelInit(p) {
     $('la-jump').addEventListener('click', function () { $('lookans').scrollIntoView({ behavior: 'smooth', block: 'center' }); });
-    function msg(t) { $('la-msg').textContent = t || ''; }
+    function msg(t, good) { $('la-msg').textContent = t || ''; $('la-msg').classList.toggle('err', !good); $('la-msg').classList.toggle('okmsg', !!good); }
     function ask(on) { $('la-note').hidden = !on; $('la-send').hidden = !on; $('la-cancel').hidden = !on; $('la-good').hidden = on; $('la-bad').hidden = on; if (on) $('la-text').focus(); }
     function send(verdict, note) {
       var u = (state.user || '').split('@')[0], who = u ? u.charAt(0).toUpperCase() + u.slice(1) : 'Eugenio';
       ['la-good', 'la-bad', 'la-send'].forEach(function (id) { $(id).disabled = true; }); msg('Sending…');
       rpc('irulan_request', { kind: 'edit', path: p.path, base_changed_at: p.changed_at, body: Looks.withAnswer(p.body, verdict, note, who, new Date()) }).then(function () {
-        msg('Sent. The Mac mini saves your answer in a moment and this page updates by itself.'); ask(false);
+        msg('Sent. The Mac mini saves your answer in a moment and this page updates by itself.', true); ask(false);
         if (refreshNow) refreshNow();
       }).catch(function (e) { ['la-good', 'la-bad', 'la-send'].forEach(function (id) { $(id).disabled = false; }); msg((e && e.message) || 'Could not send. Try again.'); });
     }
