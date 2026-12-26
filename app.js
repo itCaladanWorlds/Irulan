@@ -861,11 +861,49 @@
       var n = name(i), b = document.createElement('button'); b.type = 'button'; b.className = 'piclab'; b.textContent = n;
       b.title = 'Picture ' + n + ': press to say something about it in your answer'; b.setAttribute('aria-label', b.title);
       b.addEventListener('click', function (e) { e.stopPropagation(); refer(n); });
-      if (el.classList.contains('dg-cmp')) { var row = document.createElement('div'); row.className = 'picrow'; row.appendChild(b); var s = document.createElement('span'); s.textContent = 'Two pictures on top of each other: drag the handle'; row.appendChild(s); el.insertBefore(row, el.firstChild); }
+      if (el.classList.contains('dg-cmp')) { var row = document.createElement('div'); row.className = 'picrow'; row.appendChild(b); var s = document.createElement('span'); s.textContent = 'Two pictures to compare'; row.appendChild(s); el.insertBefore(row, el.firstChild); }
       else { el.classList.add('lab'); el.insertBefore(b, el.firstChild); }
       el.id = el.id || 'pic-' + n;
       chips += '<button type="button" class="chip" data-pic="' + n + '">' + n + '</button>';
     });
+    // How a pair is shown: with the handle, side by side, one above the other, or one at a time (tap to flip). Remembered.
+    var MODES = [['handle', 'Handle'], ['side', 'Side by side'], ['stack', 'Stacked'], ['flip', 'Flip']];
+    function saved() { try { return localStorage.getItem('irulan.cmpmode') || 'handle'; } catch (e) { return 'handle'; } }
+    function setMode(box, m, keep) {
+      MODES.forEach(function (x) { box.classList.toggle('m-' + x[0], x[0] === m); }); box.classList.remove('b');
+      box.querySelectorAll('.cmpmodes button').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-m') === m); });
+      if (keep) { try { localStorage.setItem('irulan.cmpmode', m); } catch (e) {} }
+    }
+    function modes(box, list) {
+      var bar = document.createElement('div'); bar.className = 'cmpmodes'; bar.setAttribute('role', 'group'); bar.setAttribute('aria-label', 'How to compare');
+      bar.innerHTML = list.map(function (x) { return '<button type="button" data-m="' + x[0] + '">' + x[1] + '</button>'; }).join('');
+      bar.querySelectorAll('button').forEach(function (b) { b.addEventListener('click', function () { setMode(box, b.getAttribute('data-m'), true); }); });
+      var view = box.querySelector('.dg-cmpview'); box.insertBefore(bar, view);
+      var down = null;   // a tap, not a drag: the handle's own code swallows the click after a press
+      view.addEventListener('pointerdown', function (e) { down = [e.clientX, e.clientY]; });
+      view.addEventListener('pointerup', function (e) { if (down && box.classList.contains('m-flip') && Math.abs(e.clientX - down[0]) + Math.abs(e.clientY - down[1]) < 10) box.classList.toggle('b'); down = null; });
+      var m = saved(); setMode(box, list.some(function (x) { return x[0] === m; }) ? m : list[0][0], false);
+    }
+    items.forEach(function (el) { if (el.classList.contains('dg-cmp')) modes(el, MODES); });
+    // Any two single pictures can be put next to each other: pick two letters.
+    var singles = items.filter(function (el) { return !el.classList.contains('dg-cmp'); });
+    if (singles.length > 1) {
+      var pick = document.createElement('div'); pick.className = 'cmppick', picked = [];
+      pick.innerHTML = '<span>Compare two pictures:</span>' + singles.map(function (el) { var n = name(items.indexOf(el)); return '<button type="button" class="chip" data-cp="' + n + '">' + n + '</button>'; }).join('') + '<span class="s" id="cmp-msg"></span><div id="cmp-out"></div>';
+      var h2 = art.querySelector('h2'); art.insertBefore(pick, h2 || art.firstChild.nextSibling);
+      pick.querySelectorAll('[data-cp]').forEach(function (c) { c.addEventListener('click', function () {
+        var n = c.getAttribute('data-cp'), at = picked.indexOf(n);
+        if (at >= 0) picked.splice(at, 1); else { picked.push(n); if (picked.length > 2) picked.shift(); }
+        pick.querySelectorAll('[data-cp]').forEach(function (x) { x.classList.toggle('on', picked.indexOf(x.getAttribute('data-cp')) >= 0); });
+        var out = $('cmp-out'), msg = $('cmp-msg'); out.innerHTML = ''; msg.textContent = picked.length === 1 ? 'Pick a second one.' : '';
+        if (picked.length < 2) return;
+        var two = picked.slice().sort().map(function (k) { var f = $('pic-' + k); return { n: k, img: f && f.querySelector('img'), cap: f && f.querySelector('figcaption') }; });
+        if (!two[0].img || !two[1].img) { msg.textContent = 'One of the pictures has not loaded yet. Try again in a moment.'; return; }
+        var box = document.createElement('div'); box.className = 'dg dg-cmp custom'; var view = document.createElement('div'); view.className = 'dg-cmpview';
+        [two[1], two[0]].forEach(function (t, i) { var l = document.createElement('div'); l.className = 'dg-cmplayer ' + (i ? 'left' : 'right'); var im = t.img.cloneNode(false); im.removeAttribute('loading'); l.appendChild(im); var lab = document.createElement('span'); lab.className = 'dg-cmplab'; lab.textContent = t.n + (t.cap ? ': ' + t.cap.textContent.slice(0, 40) : ''); l.appendChild(lab); view.appendChild(l); });
+        box.appendChild(view); out.appendChild(box); modes(box, MODES.slice(1));
+      }); });
+    }
     var note = $('la-note');
     if (note) {
       var r = document.createElement('div'); r.className = 'refrow'; r.innerHTML = '<span>About which picture?</span>' + chips;

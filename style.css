@@ -233,4 +233,16 @@ figure.pic.zoom{position:fixed;inset:0;z-index:50;margin:0!important;background:
 .piclab:hover,.piclab:focus-visible{background:var(--accent);outline:none}figure.pic.zoom .piclab{display:none}
 .picrow{display:flex;align-items:center;gap:10px;margin:0 0 8px;font-size:13px;color:var(--ink2)}.picrow .piclab{position:static;box-shadow:none}
 .refrow{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 8px;font-size:13px;color:var(--ink2)}.refrow .chip{min-width:34px;height:34px;border:1px solid var(--line-strong);border-radius:999px;background:var(--surface);color:var(--ink);font:600 13px var(--font);cursor:pointer}.refrow .chip:hover{border-color:var(--accent);color:var(--accent)}
+.cmpmodes{display:inline-flex;flex-wrap:wrap;gap:0;margin:0 0 8px;border:1px solid var(--line-strong);border-radius:8px;overflow:hidden}.cmpmodes button{min-height:34px;padding:0 12px;border:0;border-right:1px solid var(--line-strong);background:var(--surface);color:var(--ink2);font:600 12px var(--font);cursor:pointer}
+.cmpmodes button:last-child{border-right:0}.cmpmodes button.on{background:var(--accent);color:var(--accent-ink)}
+.dg-cmp.m-side .dg-cmpview,.dg-cmp.m-stack .dg-cmpview{display:grid;gap:6px;cursor:default;overflow:visible;border-radius:0}.dg-cmp.m-side .dg-cmpview{grid-template-columns:1fr 1fr}
+.dg-cmp.m-side .dg-cmplayer,.dg-cmp.m-stack .dg-cmplayer{position:relative!important;inset:auto!important;clip-path:none!important;-webkit-clip-path:none!important;border-radius:8px;overflow:hidden}
+.dg-cmp.m-side .dg-cmplayer.left,.dg-cmp.m-stack .dg-cmplayer.left{order:-1}.dg-cmp.m-side .dg-cmpgrip,.dg-cmp.m-stack .dg-cmpgrip,.dg-cmp.m-flip .dg-cmpgrip{display:none}
+.dg-cmp.m-side .dg-cmplab{top:6px;font-size:11px;padding:2px 8px;max-width:calc(100% - 12px);overflow:hidden;text-overflow:ellipsis}.dg-cmp.m-side .dg-cmplayer.left .dg-cmplab,.dg-cmp.m-side .dg-cmplayer.right .dg-cmplab{left:6px;right:auto}
+.dg-cmp.m-stack .dg-cmplayer.right .dg-cmplab{left:10px;right:auto}
+.dg-cmp.m-flip .dg-cmpview{cursor:pointer}.dg-cmp.m-flip .dg-cmplayer{clip-path:none!important;-webkit-clip-path:none!important}.dg-cmp.m-flip .dg-cmplayer.left{position:absolute;inset:0}.dg-cmp.m-flip.b .dg-cmplayer.left{visibility:hidden}
+.dg-cmp.m-flip .dg-cmplayer.right .dg-cmplab{visibility:hidden}.dg-cmp.m-flip.b .dg-cmplayer.right .dg-cmplab{visibility:visible;left:10px;right:auto}
+.dg-cmp.custom .dg-cmplayer img{display:block;width:100%;height:auto}.dg-cmp.custom{margin:10px 0 0}
+.cmppick{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:12px 0 18px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;font-size:13px;color:var(--ink2)}.cmppick .chip{min-width:34px;height:34px;border:1px solid var(--line-strong);border-radius:999px;background:var(--surface);color:var(--ink);font:600 13px var(--font);cursor:pointer}
+.cmppick .chip.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}.cmppick .s{color:var(--muted)}.cmppick #cmp-out{flex:1 1 100%}
 
