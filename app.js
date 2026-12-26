@@ -943,7 +943,7 @@
       // The answered card fades out; the next one fades in with a small rise, so it reads as a new card.
       var card = b.closest('.ncard'), calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       el.querySelectorAll('[data-i="' + i + '"]').forEach(function (x) { x.disabled = true; });
-      if (card && !calm) { card.classList.add('nout'); setTimeout(function () { send(i, ans, v); }, 170); }
+      if (card && !calm) { card.classList.add('nout'); setTimeout(function () { send(i, ans, v); }, 210); }
       else send(i, ans, v);
     }); });
     el.querySelectorAll('[data-write]').forEach(function (b) { b.addEventListener('click', function () { var i = +b.getAttribute('data-write'); chose(i, 'write'); $('nw-' + i).hidden = false; $('nw-' + i).removeAttribute('data-no'); $('nt-' + i).focus(); msg(i, ''); }); });
