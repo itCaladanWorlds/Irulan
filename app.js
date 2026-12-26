@@ -277,7 +277,7 @@
         (mine.length ? '<div class="nlist2">' + mine.map(needRow).join('') + '</div>'
           : '<p class="none">Nothing waits for you right now. BUILD asks in its tab when an approval is due.</p>') +
         (parked.length ? '<details class="parked"><summary>Parked, can wait: ' + parked.length + ' (nothing to answer)</summary><div class="card rows mrows">' + parked.map(function (t) { var id = briefId(t), b = id && pathFor('tasks/alpha/' + id + '-'); return '<a href="' + (b ? link(b) : '#/') + '"><i class="dot"></i><b>' + esc(id) + '</b><span class="s">' + esc((t.title || '').replace(new RegExp('^' + id + '\\s+'), '').replace(new RegExp('^' + id + '\\s+—\\s+'), '')) + '</span></a>'; }).join('') + '</div></details>' : '');
-      needsInit($('needs'), mine);
+      needsInit($('needs'), mine); decisions(mine);
       machines($('machines'), all);
       var prog = {}, by_ = {}; all.forEach(function (t) { var g = t.fields && t.fields.gate; if (g) (by_[g] = by_[g] || []).push(t); });
       Object.keys(by_).forEach(function (g) { var ts = by_[g]; prog[g] = { done: ts.filter(function (t) { return t.status === 'done'; }).length, total: ts.length, started: ts.some(function (t) { return t.status === 'done' || t.status === 'doing' || t.status === 'waiting'; }) }; });
@@ -726,6 +726,29 @@
   }
   function answered() { try { return JSON.parse(localStorage.getItem('irulan.answered') || '{}'); } catch (e) { return {}; } }
   function answerKey(t) { return t.id + '|' + askText(t); }
+  /* What a decision needs, in four fixed lines. PLAN writes them in the brief's "For Eugenio" section, each starting with its label:
+     Now: ... / What changes: ... / What it means for you: ... / PLAN recommends: ...  They are shown here, so the brief need not be opened. */
+  var DLAB = [['now', 'Now', /^now$/i], ['change', 'What changes', /^what (changes|would change)$/i], ['means', 'What it means for you', /^(what it means( for you)?|implications?)$/i], ['advice', 'PLAN recommends', /^(plan recommends|recommended|recommendation)$/i]];
+  function decisionOf(body) {
+    var m = /(^|\n)## For Eugenio[^\n]*\n([\s\S]*?)(\n## |$)/i.exec(body || ''), out = {}, n = 0;
+    if (!m) return null;
+    m[2].split('\n').forEach(function (l) {
+      var x = /^[\s>*-]*\**\s*([A-Za-z ]{3,26}?)\s*\**\s*:\s*\**\s*(.+)$/.exec(l); if (!x) return;
+      DLAB.forEach(function (d) { if (!out[d[0]] && d[2].test(x[1].trim())) { out[d[0]] = x[2].replace(/\*\*/g, '').trim(); n++; } });
+    });
+    return n >= 2 ? out : null;
+  }
+  var decCache = {};
+  function decisions(mine) {
+    mine.forEach(function (t, i) {
+      var id = briefId(t), b = id && pathFor('tasks/alpha/' + id + '-'), k = askKind(t).k; if (!b || k === 'look') return;
+      (decCache[b] = decCache[b] || rpc('irulan_page', { path: b })).then(function (p) {
+        var el = $('nd-' + i), d = p && decisionOf(p.body); if (!el) return;
+        el.innerHTML = d ? '<dl>' + DLAB.map(function (x) { return d[x[0]] ? '<dt>' + x[1] + '</dt><dd>' + esc(d[x[0]]) + '</dd>' : ''; }).join('') + '</dl>'
+          : '<p class="s">PLAN has not written the plain summary for this one yet (now, what changes, what it means, its advice).</p>';
+      }).catch(function () {});
+    });
+  }
   function needRow(t, i) {
     var id = briefId(t), b = id && pathFor('tasks/alpha/' + id + '-'), k = askKind(t), w = askText(t), act = '';
     var head = '<span class="id">' + esc(id) + '</span><b>' + esc((t.title || '').replace(new RegExp('^' + id + '\\s+'), '')) + '</b>';
@@ -748,7 +771,7 @@
           '<div class="nwrite" id="nw-' + i + '" hidden><textarea id="nt-' + i + '" rows="3" placeholder="Your answer, or the reason for a no"></textarea><div class="nact"><button class="btn" data-send="' + i + '">Send</button><button class="btn q" data-cancel="' + i + '">Cancel</button></div></div>';
     }
     return '<div class="nitem k-' + k.k + '"><div class="nh">' + (b ? '<a href="' + link(b) + '">' + head + '</a>' : '<span>' + head + '</span>') + '<span class="nk">' + KLAB[k.k] + '</span></div>' +
-      (w ? '<p class="nw">' + esc(w) + '</p>' : '') + act + '<p class="nmsg" id="nm-' + i + '" role="status"></p></div>';
+      (w ? '<p class="nw">' + esc(w) + '</p>' : '') + '<div class="ndec" id="nd-' + i + '"></div>' + act + '<p class="nmsg" id="nm-' + i + '" role="status"></p></div>';
   }
   function answerLine(t, ans, note, now) {
     var u = (state.user || '').split('@')[0], who = u ? u.charAt(0).toUpperCase() + u.slice(1) : 'Eugenio';
