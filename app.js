@@ -278,6 +278,15 @@
         var nq = norm(q.title), same = mine.concat(parked).filter(function (t) { var nt = norm(askText(t).replace(/^by hand:\s*/i, '')); return nt && nq && (nt.indexOf(nq) >= 0 || nq.indexOf(nt) >= 0); })[0];
         if (same) { if (!same.more) same.more = q.more; } else mine.push(q);
       });
+      // PLAN keeps "yes to the bar of A140?" on its Reserve entry. That is a question about A140: shown as A140's, with A140's own lines,
+      // and not at all when A140 already asks him the same thing itself.
+      mine = mine.filter(function (t) {
+        var m = briefId(t) === 'RESERVE' && /\bbar of (A\d+)/i.exec(askText(t)); if (!m) return true;
+        if (mine.some(function (x) { return x !== t && briefId(x) === m[1]; })) return false;
+        var real = all.filter(function (x) { return briefId(x) === m[1]; })[0];
+        t.fields = { plan_id: m[1] }; t.title = real ? real.title : m[1]; t.waiting_on = 'Eugenio: ' + m[1] + ': may it start, with what counts as done as its page says?';
+        return true;
+      });
       mine.sort(function (x, y) { return KORD[askKind(x).k] - KORD[askKind(y).k] || idNum(briefId(x)) - idNum(briefId(y)); });
       var isDone = function (t) { return askKind(t).k === 'ask' && !!answered()[answerKey(t)]; };
       var parkedHtml = parked.length ? '<details class="parked"><summary>Parked, can wait: ' + parked.length + '</summary><div class="card rows mrows">' + parked.map(function (t) { var id = briefId(t), b = id && pathFor('tasks/alpha/' + id + '-'); return '<a href="' + (b ? link(b) : '#/') + '"><i class="dot"></i><b>' + esc(id) + '</b><span class="s">' + esc((t.title || '').replace(new RegExp('^' + id + '\\s+'), '').replace(new RegExp('^' + id + '\\s+—\\s+'), '')) + '</span></a>'; }).join('') + '</div></details>' : '';
