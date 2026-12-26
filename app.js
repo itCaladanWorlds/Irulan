@@ -291,12 +291,12 @@
         var qOf = function (t) { return t.asked ? t.title : askText(t).replace(/^by hand:\s*/i, '').replace(SAY, ''); };
         if ($('todayline')) { var bld = all.filter(function (t) { return t.status === 'doing'; }).length, n = dec.length + looks.length; $('todayline').textContent = (n ? (n === 1 ? 'One decision waits for you' : n + ' decisions wait for you') : 'No decision is waiting for you') + (bld ? ', and ' + bld + ' ' + (bld === 1 ? 'task is' : 'tasks are') + ' being built.' : '.'); }
         $('needs').innerHTML = '<div class="bar flush"><h2>Needs you</h2><span class="big' + (dec.length ? ' on' : '') + '">' + dec.length + '</span><span class="note">to decide' + (mach.length ? ', ' + mach.length + ' at a machine' : '') + '</span><span class="sp"></span>' + more + '</div>' +
-          (cur !== undefined ? '<div class="nfocus"><div class="nstep">Decision ' + (dec.indexOf(cur) + 1) + ' of ' + dec.length + '</div>' + needRow(mine[cur], cur, false, dec.length < 2) + '</div>' : '<p class="none">No decision is waiting for you.</p>') +
+          '<p class="nsend" id="nsend" role="status"></p>' + (cur !== undefined ? '<div class="nfocus"><div class="nstep">Decision ' + (dec.indexOf(cur) + 1) + ' of ' + dec.length + '</div>' + needRow(mine[cur], cur, false, dec.length < 2) + '</div>' : '<p class="none">No decision is waiting for you.</p>') +
           (dec.length > 1 ? '<div class="nqueue"><div class="lab">Then</div>' + dec.filter(function (i) { return i !== cur; }).map(function (i) { return '<button type="button" class="nrow" data-focus="' + i + '"><span>' + esc(qOf(mine[i])) + '</span><i>›</i></button>'; }).join('') + '</div>' : '') +
           (looks.length ? '<a class="nrow nlook" href="#/looks"><span>' + (looks.length === 1 ? 'One picture to look at' : looks.length + ' pictures to look at') + '</span><i>›</i></a>' : '') +
           (mach.length ? '<details class="parked nmachs"><summary>At a machine: ' + mach.length + ' (not from your phone)</summary>' + mach.map(function (i) { return '<details class="nmach"><summary><span class="nk">' + KLAB[kindOf_(i)] + '</span><span>' + esc(qOf(mine[i])) + '</span></summary>' + needRow(mine[i], i, false, true) + '</details>'; }).join('') + '</details>' : '') +
           (done.length ? '<details class="parked"><summary>Answered by you, PLAN is picking ' + (done.length === 1 ? 'it' : 'them') + ' up: ' + done.length + '</summary>' + done.map(function (i) { return needRow(mine[i], i, false, true); }).join('') + '</details>' : '');   // parked work is not shown here: it needs nothing from him and has its place under Steps
-        needsInit($('needs'), mine, drawNeeds); decisions(mine);
+        needsRedraw = drawNeeds; needsInit($('needs'), mine, drawNeeds); decisions(mine); showSend();
         $('needs').querySelectorAll('[data-focus]').forEach(function (b) { b.addEventListener('click', function () { needFocus = answerKey(mine[+b.getAttribute('data-focus')]); drawNeeds(); var f = $('needs').querySelector('.nfocus'); if (f) f.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }); });
         $('needs').querySelectorAll('[data-skip]').forEach(function (b) { b.addEventListener('click', function () { var at = dec.indexOf(+b.getAttribute('data-skip')); needFocus = answerKey(mine[dec[(at + 1) % dec.length]]); drawNeeds(); }); });
       }
@@ -480,7 +480,11 @@
       Promise.all([
         sb.schema('work').from('items').select('id,title,status,waiting_on,fields').is('archived_at', null).eq('fields->>plan_id', id).limit(1),
         rpc('irulan_page', { path: ASKED }).catch(function () { return null; })
-      ]).then(function (rs) {
+      ]).then(function (rs) { last = rs; paint(rs); });
+    }
+    var last = null;
+    function paint(rs) {
+      {
         var t = rs[0] && rs[0].data && rs[0].data[0], el = $('fy-wait'); if (!el) return;
         var norm = function (x) { return String(x || '').toLowerCase().replace(/[^a-z0-9]+/g, ''); }, list = [];
         var parked = t && /^PLAN:\s*parked/i.test(t.waiting_on || '');
@@ -491,11 +495,11 @@
           else if (new RegExp('\\b' + id + '\\b').test(q.title)) list.push(q);
         });
         if (!list.length) { el.innerHTML = '<p class="fynone">' + (parked ? 'This task is parked: it can wait, and there is nothing to answer.' : 'Nothing here waits for you right now.') + '</p>'; return; }
-        el.innerHTML = '<div class="intask">' + list.map(function (x, n) { return needRow(x, n, true); }).join('') + '</div>';
-        needsInit(el, list, draw); decisions(list, p);
+        el.innerHTML = '<p class="nsend" id="nsend" role="status"></p><div class="intask">' + list.map(function (x, n) { return needRow(x, n, true); }).join('') + '</div>';
+        needsInit(el, list, function () { paint(last); }); decisions(list, p); showSend();
         // The brief's own four labelled lines are now shown in the box above: not twice.
         if (decisionOf(p.body)) [].slice.call(you.querySelectorAll('li, p')).forEach(function (n) { if (!n.closest('#fy-wait') && /^\s*(Now|What changes|What it means for you|PLAN recommends)\s*:/i.test(n.textContent)) n.hidden = true; });
-      });
+      }
     }
     draw();
   }
@@ -885,15 +889,27 @@
       });
     });
   }
+  var answerQueue = Promise.resolve(), sendState = { pending: 0, sent: 0, failed: '' }, needsRedraw = null;
+  function showSend() {
+    var el = $('nsend'); if (!el) return;
+    el.className = 'nsend' + (sendState.failed ? ' bad' : sendState.pending ? ' busy' : '');
+    el.textContent = sendState.failed || (sendState.pending ? (sendState.pending === 1 ? 'Sending your answer…' : 'Sending ' + sendState.pending + ' answers…') : sendState.sent ? (sendState.sent === 1 ? 'Your answer is sent.' : 'Your ' + sendState.sent + ' answers are sent.') : '');
+  }
   function needsInit(el, mine, after) {
     function msg(i, t) { var m = $('nm-' + i); if (m) m.textContent = t || ''; }
     function send(i, ans, note) {
-      var t = mine[i]; msg(i, 'Sending…');
-      el.querySelectorAll('[data-i="' + i + '"],[data-send="' + i + '"]').forEach(function (b) { b.disabled = true; });
-      sendAnswer(answerLine(t, ans, note, new Date()), 0).then(function () {
-        try { var a = answered(); a[answerKey(t)] = { ans: ans, note: String(note || '').slice(0, 200), at: Date.now() }; localStorage.setItem('irulan.answered', JSON.stringify(a)); } catch (e) {}
-        if (after) after(); else if (refreshNow) refreshNow(); else msg(i, 'Sent. PLAN picks it up.');
-      }).catch(function (e) { el.querySelectorAll('[data-i="' + i + '"],[data-send="' + i + '"]').forEach(function (b) { b.disabled = false; }); msg(i, (e && e.message) || 'Could not send. Type the answer in the PLAN tab.'); });
+      // The tap counts at once: the card leaves and the next one comes. The sending goes on behind, one answer after the other,
+      // and only a failure brings the question back, with the reason.
+      var t = mine[i], key = answerKey(t), line = answerLine(t, ans, note, new Date());
+      try { var a = answered(); a[key] = { ans: ans, note: String(note || '').slice(0, 200), at: Date.now() }; localStorage.setItem('irulan.answered', JSON.stringify(a)); } catch (e) {}
+      sendState.pending++; sendState.failed = '';
+      answerQueue = answerQueue.then(function () { return sendAnswer(line, 0); }).then(function () { sendState.pending--; sendState.sent++; showSend(); }, function (e) {
+        sendState.pending--; sendState.failed = 'One answer could not be sent (' + ((e && e.message) || 'no connection') + '). It is back in the list: answer it again.';
+        try { var a2 = answered(); delete a2[key]; localStorage.setItem('irulan.answered', JSON.stringify(a2)); } catch (x) {}
+        if ($('needs') && needsRedraw) needsRedraw(); showSend();
+      });
+      if (after) after(); else if (refreshNow) refreshNow();
+      showSend();
     }
     // The button he chose is the filled one: Yes until he presses No or Write, and Yes again after Cancel.
     function chose(i, which) {

@@ -282,3 +282,6 @@ figure.pic.zoom{position:fixed;inset:0;z-index:50;margin:0!important;background:
 .intask .ncard{border-color:color-mix(in srgb,var(--warn) 55%,var(--line-strong));margin-bottom:12px}
 
 .nwrite textarea{height:44px;min-height:44px;max-height:40vh;resize:none;overflow-y:auto;font:15px/1.45 var(--font);padding:10px 12px}
+
+.nsend{margin:8px 2px 0;font-size:13px;color:var(--good)}.nsend:empty{display:none}.nsend.busy{color:var(--muted)}.nsend.bad{color:var(--bad);font-weight:600}
+.ncard .btn:active{transform:scale(.97)}
