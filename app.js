@@ -280,11 +280,13 @@
       });
       if ($('todayline')) { var bld = all.filter(function (t) { return t.status === 'doing'; }).length; $('todayline').textContent = (mine.length ? (mine.length === 1 ? 'One thing waits for you' : mine.length + ' things wait for you') : 'Nothing is waiting on you right now') + (bld ? ', and ' + bld + ' ' + (bld === 1 ? 'task is' : 'tasks are') + ' being built.' : '.'); }
       mine.sort(function (x, y) { return KORD[askKind(x).k] - KORD[askKind(y).k] || idNum(briefId(x)) - idNum(briefId(y)); });
-      $('needs').innerHTML = '<div class="bar flush"><h2>Needs you</h2><span class="big' + (mine.length ? ' on' : '') + '">' + mine.length + '</span><span class="sp"></span>' + more + '</div>' +
-        (mine.length ? '<div class="nlist2">' + mine.map(needRow).join('') + '</div>'
+      var isDone = function (t) { return askKind(t).k === 'ask' && !!answered()[answerKey(t)]; }, doneN = mine.filter(isDone).length, openN = mine.length - doneN;
+      $('needs').innerHTML = '<div class="bar flush"><h2>Needs you</h2><span class="big' + (openN ? ' on' : '') + '">' + openN + '</span><span class="sp"></span>' + more + '</div>' +
+        (mine.length ? '<div class="nlist2">' + mine.map(function (t, i) { return isDone(t) ? '' : needRow(t, i); }).join('') + '</div>' +
+            (doneN ? '<details class="parked"><summary>Answered by you, PLAN is picking ' + (doneN === 1 ? 'it' : 'them') + ' up: ' + doneN + '</summary><div class="nlist2">' + mine.map(function (t, i) { return isDone(t) ? needRow(t, i) : ''; }).join('') + '</div></details>' : '')
           : '<p class="none">Nothing waits for you right now. BUILD asks in its tab when an approval is due.</p>') +
         (parked.length ? '<details class="parked"><summary>Parked, can wait: ' + parked.length + ' (nothing to answer)</summary><div class="card rows mrows">' + parked.map(function (t) { var id = briefId(t), b = id && pathFor('tasks/alpha/' + id + '-'); return '<a href="' + (b ? link(b) : '#/') + '"><i class="dot"></i><b>' + esc(id) + '</b><span class="s">' + esc((t.title || '').replace(new RegExp('^' + id + '\\s+'), '').replace(new RegExp('^' + id + '\\s+—\\s+'), '')) + '</span></a>'; }).join('') + '</div></details>' : '');
-      needsInit($('needs'), mine); decisions(mine);
+      needsInit($('needs'), mine, function () { var y = window.scrollY; route(); [300, 900, 1800].forEach(function (ms) { setTimeout(function () { window.scrollTo(0, y); }, ms); }); }); decisions(mine);
       machines($('machines'), all);
       var prog = {}, by_ = {}; all.forEach(function (t) { var g = t.fields && t.fields.gate; if (g) (by_[g] = by_[g] || []).push(t); });
       Object.keys(by_).forEach(function (g) { var ts = by_[g]; prog[g] = { done: ts.filter(function (t) { return t.status === 'done'; }).length, total: ts.length, started: ts.some(function (t) { return t.status === 'done' || t.status === 'doing' || t.status === 'waiting'; }) }; });
@@ -459,11 +461,29 @@
     [].slice.call(art.children).forEach(function (c) { if (c !== h1) rest.appendChild(c); });
     art.appendChild(you); art.appendChild(rest);
     var id = idOf(p.path); if (!id) return;
-    sb.schema('work').from('items').select('status,waiting_on').is('archived_at', null).eq('fields->>plan_id', id).limit(1).then(function (r) {
-      var t = r && r.data && r.data[0], el = $('fy-wait'); if (!el || !t) return;
-      if (t.status === 'waiting' && t.waiting_on) el.innerHTML = '<p class="fywait"><b>Waiting for you:</b> ' + esc(t.waiting_on.replace(/^Eugenio:\s*/, '')) + '</p>';
-      else el.innerHTML = '<p class="fynone">Nothing here waits for you right now.</p>';
-    });
+    // What waits for him about this task, with its four lines and the way to answer, here inside the task.
+    function draw() {
+      Promise.all([
+        sb.schema('work').from('items').select('id,title,status,waiting_on,fields').is('archived_at', null).eq('fields->>plan_id', id).limit(1),
+        rpc('irulan_page', { path: ASKED }).catch(function () { return null; })
+      ]).then(function (rs) {
+        var t = rs[0] && rs[0].data && rs[0].data[0], el = $('fy-wait'); if (!el) return;
+        var norm = function (x) { return String(x || '').toLowerCase().replace(/[^a-z0-9]+/g, ''); }, list = [];
+        var parked = t && /^PLAN:\s*parked/i.test(t.waiting_on || '');
+        if (t && t.status === 'waiting' && t.waiting_on && !parked) list.push(t);
+        askedItems(rs[1] && rs[1].body).forEach(function (q) {
+          var nq = norm(q.title), same = list.filter(function (x) { var nt = norm(askText(x).replace(/^by hand:\s*/i, '')); return nt && (nt.indexOf(nq) >= 0 || nq.indexOf(nt) >= 0); })[0];
+          if (same) { if (!same.more) same.more = q.more; }
+          else if (new RegExp('\\b' + id + '\\b').test(q.title)) list.push(q);
+        });
+        if (!list.length) { el.innerHTML = '<p class="fynone">' + (parked ? 'This task is parked: it can wait, and there is nothing to answer.' : 'Nothing here waits for you right now.') + '</p>'; return; }
+        el.innerHTML = '<div class="nlist2 intask">' + list.map(function (x, n) { return needRow(x, n, true); }).join('') + '</div>';
+        needsInit(el, list, draw); decisions(list, p);
+        // The brief's own four labelled lines are now shown in the box above: not twice.
+        if (decisionOf(p.body)) [].slice.call(you.querySelectorAll('li, p')).forEach(function (n) { if (!n.closest('#fy-wait') && /^\s*(Now|What changes|What it means for you|PLAN recommends)\s*:/i.test(n.textContent)) n.hidden = true; });
+      });
+    }
+    draw();
   }
   function page(path, frag) {
     $('view').innerHTML = '<p class="note">Loading…</p>';
@@ -769,11 +789,12 @@
   }
   function decHtml(d) { return '<dl>' + DLAB.map(function (x) { return d[x[0]] ? '<dt>' + x[1] + '</dt><dd>' + esc(d[x[0]]) + '</dd>' : ''; }).join('') + '</dl>'; }
   var decCache = {};
-  function decisions(mine) {
+  function decisions(mine, here) {
     mine.forEach(function (t, i) {
       var id = briefId(t), b = id && pathFor('tasks/alpha/' + id + '-'), k = askKind(t).k, inl = decisionIn(t.more);
       if (inl) { if ($('nd-' + i)) $('nd-' + i).innerHTML = decHtml(inl); return; }
-      if (!b || k === 'look') return;
+      if (here && decisionOf(here.body)) { if ($('nd-' + i)) $('nd-' + i).innerHTML = decHtml(decisionOf(here.body)); return; }
+      if (!b || k === 'look' || here) return;
       (decCache[b] = decCache[b] || rpc('irulan_page', { path: b })).then(function (p) {
         var el = $('nd-' + i), d = p && decisionOf(p.body); if (!el) return;
         el.innerHTML = d ? decHtml(d)
@@ -781,7 +802,7 @@
       }).catch(function () {});
     });
   }
-  function needRow(t, i) {
+  function needRow(t, i, inTask) {
     var id = briefId(t), b = id && pathFor('tasks/alpha/' + id + '-'), k = askKind(t), w = askText(t), act = '';
     var head = '<span class="id">' + esc(id) + '</span><b>' + esc((t.title || '').replace(new RegExp('^' + id + '\\s+'), '')) + '</b>';
     if (k.k === 'approve') {
@@ -802,7 +823,7 @@
         : '<div class="nact"><button class="btn" data-ans="yes" data-i="' + i + '">Yes</button><button class="btn q" data-ans="no" data-i="' + i + '">No</button><button class="btn q" data-write="' + i + '">Write an answer</button></div>' +
           '<div class="nwrite" id="nw-' + i + '" hidden><textarea id="nt-' + i + '" rows="3" placeholder="Your answer, or the reason for a no"></textarea><div class="nact"><button class="btn" data-send="' + i + '">Send</button><button class="btn q" data-cancel="' + i + '">Cancel</button></div></div>';
     }
-    return '<div class="nitem k-' + k.k + '"><div class="nh">' + (b ? '<a href="' + link(b) + '">' + head + '</a>' : '<span>' + head + '</span>') + '<span class="nk">' + KLAB[k.k] + '</span></div>' +
+    return '<div class="nitem k-' + k.k + '"><div class="nh">' + (inTask ? '<span><b>' + esc(t.asked ? t.title : 'Waiting for you') + '</b></span>' : b ? '<a href="' + link(b) + '">' + head + '</a>' : '<span>' + head + '</span>') + '<span class="nk">' + KLAB[k.k] + '</span></div>' +
       (w && !t.asked ? '<p class="nw">' + esc(w) + '</p>' : '') + '<div class="ndec" id="nd-' + i + '"></div>' + (t.more && !decisionIn(t.more) && k.k !== 'say' ? (t.more.length > 220 ? '<details class="nmore"><summary>' + esc(t.more.slice(0, 150).replace(/\s\S*$/, '')) + '… <u>more</u></summary><p>' + esc(t.more.replace(/\*\*/g, '')) + '</p></details>' : '<p class="nw">' + esc(t.more.replace(/\*\*/g, '')) + '</p>') : '') + act + '<p class="nmsg" id="nm-' + i + '" role="status"></p></div>';
   }
   function answerLine(t, ans, note, now) {
@@ -810,18 +831,38 @@
     var n = String(note || '').replace(/\s+/g, ' ').replace(/^[#>\-*\s]+/, '').trim().slice(0, 800), q = askText(t).replace(/\s+/g, ' ').slice(0, 160);
     return '- ' + Looks.stamp(now) + ', ' + who.replace(/[^\w .-]/g, '') + ': ' + (t.asked ? 'question' : briefId(t) || 'task ' + t.id) + ': ' + ans + (n ? '. ' + n : '') + ' (asked: ' + q + ')';
   }
-  function needsInit(el, mine) {
+  /* One answer is one line added to the answers page. Two answers sent close together used to collide: the second was built on a copy
+     that did not hold the first yet, and the Mac mini refused it. So: wait while an earlier save is still on its way, and if this one is
+     refused all the same, send it again on the fresh page (three tries). An answer is never dropped silently. */
+  function sendAnswer(line, tries) {
+    var busy = function (x) { return x.path === ANSWERS && /^(waiting|working)$/.test(x.status); };
+    return rpc('irulan_requests', { path: ANSWERS, lim: 5 }).then(function (rq) {
+      if ((rq || []).some(busy) && tries < 12) return new Promise(function (ok) { setTimeout(ok, 5000); }).then(function () { return sendAnswer(line, tries + 1); });
+      return rpc('irulan_page', { path: ANSWERS }).then(function (p) {
+        if (!p) throw new Error('The answers page is not online yet. Type this answer in the PLAN tab.');
+        if (p.body.indexOf(line) >= 0) return null;
+        var body = p.body.replace(/^\(none yet\)[ \t]*\n?/m, '').replace(/\s*$/, '') + '\n' + line + '\n', sent = Date.now();
+        return rpc('irulan_request', { kind: 'edit', path: ANSWERS, base_changed_at: p.changed_at, body: body }).then(function () {
+          var look = function (n) { setTimeout(function () {
+            rpc('irulan_requests', { path: ANSWERS, lim: 5 }).then(function (l) {
+              var mineReq = (l || []).filter(function (x) { return new Date(x.created_at).getTime() >= sent - 5000; }).pop();
+              if (mineReq && mineReq.status === 'refused') { if (n < 3) sendAnswer(line, 12).catch(function () {}); }
+              else if (mineReq && busy(mineReq) && n < 6) look(n + 1);
+            }).catch(function () {});
+          }, 20000); };
+          look(0);
+        });
+      });
+    });
+  }
+  function needsInit(el, mine, after) {
     function msg(i, t) { var m = $('nm-' + i); if (m) m.textContent = t || ''; }
     function send(i, ans, note) {
       var t = mine[i]; msg(i, 'Sending…');
       el.querySelectorAll('[data-i="' + i + '"],[data-send="' + i + '"]').forEach(function (b) { b.disabled = true; });
-      rpc('irulan_page', { path: ANSWERS }).then(function (p) {
-        if (!p) throw new Error('The answers page is not online yet. Type this answer in the PLAN tab.');
-        var body = p.body.replace(/^\(none yet\)[ \t]*\n?/m, '').replace(/\s*$/, '') + '\n' + answerLine(t, ans, note, new Date()) + '\n';
-        return rpc('irulan_request', { kind: 'edit', path: ANSWERS, base_changed_at: p.changed_at, body: body });
-      }).then(function () {
+      sendAnswer(answerLine(t, ans, note, new Date()), 0).then(function () {
         try { var a = answered(); a[answerKey(t)] = { ans: ans, note: String(note || '').slice(0, 200), at: Date.now() }; localStorage.setItem('irulan.answered', JSON.stringify(a)); } catch (e) {}
-        if (refreshNow) refreshNow(); else msg(i, 'Sent. PLAN picks it up.');
+        if (after) after(); else if (refreshNow) refreshNow(); else msg(i, 'Sent. PLAN picks it up.');
       }).catch(function (e) { el.querySelectorAll('[data-i="' + i + '"],[data-send="' + i + '"]').forEach(function (b) { b.disabled = false; }); msg(i, (e && e.message) || 'Could not send. Type the answer in the PLAN tab.'); });
     }
     el.querySelectorAll('[data-copy]').forEach(function (b) { b.addEventListener('click', function () {
@@ -833,7 +874,7 @@
     el.querySelectorAll('[data-write]').forEach(function (b) { b.addEventListener('click', function () { var i = +b.getAttribute('data-write'); $('nw-' + i).hidden = false; $('nw-' + i).removeAttribute('data-no'); $('nt-' + i).focus(); msg(i, ''); }); });
     el.querySelectorAll('[data-cancel]').forEach(function (b) { b.addEventListener('click', function () { var i = +b.getAttribute('data-cancel'); $('nw-' + i).hidden = true; msg(i, ''); }); });
     el.querySelectorAll('[data-send]').forEach(function (b) { b.addEventListener('click', function () { var i = +b.getAttribute('data-send'), v = $('nt-' + i).value.trim(), no = $('nw-' + i).hasAttribute('data-no'); if (!v) return msg(i, no ? 'Say why first.' : 'Write your answer first.'); send(i, no ? 'no' : 'answer', v); }); });
-    el.querySelectorAll('[data-again]').forEach(function (b) { b.addEventListener('click', function () { var t = mine[+b.getAttribute('data-again')]; try { var a = answered(); delete a[answerKey(t)]; localStorage.setItem('irulan.answered', JSON.stringify(a)); } catch (e) {} if (refreshNow) refreshNow(); }); });
+    el.querySelectorAll('[data-again]').forEach(function (b) { b.addEventListener('click', function () { var t = mine[+b.getAttribute('data-again')]; try { var a = answered(); delete a[answerKey(t)]; localStorage.setItem('irulan.answered', JSON.stringify(a)); } catch (e) {} if (after) after(); else if (refreshNow) refreshNow(); }); });
   }
 
   /* ---------- machines: what each workspace is doing ----------
