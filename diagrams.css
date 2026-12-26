@@ -69,3 +69,20 @@ a.dg-node:hover{border-color:var(--accent);box-shadow:var(--shadow-2);text-decor
 .dg-src{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin-top:8px;font-size:12px;color:var(--muted);overflow-wrap:anywhere}
 .dg-copy{border:1px solid var(--line-strong);background:var(--surface);color:var(--ink2);border-radius:99px;padding:2px 10px;font:500 12px var(--font);cursor:pointer;margin-left:auto}
 .dg-copy:hover{border-color:var(--accent);color:var(--accent)}
+
+/* two pictures on top of each other, with a handle */
+.dg-cmpview{position:relative;overflow:hidden;border-radius:10px;cursor:ew-resize;touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.dg-cmplayer.left{position:absolute;inset:0}
+.dg-cmpview .dg-cmplayer figure.pic{margin:0!important}
+.dg-cmpview .dg-cmplayer img{display:block;width:100%;max-width:100%!important;height:auto;border:0!important;border-radius:0!important;cursor:inherit!important;pointer-events:none}
+.dg-cmplab{position:absolute;top:10px;padding:3px 10px;border-radius:99px;background:rgba(0,0,0,.62);color:#fff;font:600 13px var(--font);white-space:nowrap;pointer-events:none}
+.dg-cmplayer.left .dg-cmplab{left:10px}.dg-cmplayer.right .dg-cmplab{right:10px}
+.dg-cmpgrip{position:absolute;top:0;bottom:0;width:44px;margin-left:-22px;outline:none;touch-action:none}
+.dg-cmpgrip::before{content:"";position:absolute;top:0;bottom:0;left:21px;width:2px;background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.35)}
+.dg-cmpknob{position:absolute;top:50%;left:2px;width:40px;height:40px;margin-top:-20px;border-radius:50%;background:#fff;box-shadow:0 1px 6px rgba(0,0,0,.45)}
+.dg-cmpknob::before,.dg-cmpknob::after{content:"";position:absolute;top:15px;width:8px;height:8px;border:solid #222;border-width:2px 0 0 2px}
+.dg-cmpknob::before{left:10px;transform:rotate(-45deg)}.dg-cmpknob::after{right:10px;transform:rotate(135deg)}
+.dg-cmpgrip:focus-visible .dg-cmpknob{outline:3px solid var(--accent);outline-offset:2px}
+.dg-cmpnotes{margin-top:8px;font-size:13px;color:var(--ink2)}.dg-cmpnotes>*{display:block;margin-top:4px;overflow-wrap:anywhere}.dg-cmpnotes>.dg-src{display:flex}
+.dg-cmpsrc{font-size:12px;color:var(--muted)}.dg-cmpsrc summary{cursor:pointer;padding:6px 0}.dg-cmpsrc>div{margin-bottom:8px}
+.dg-cmpwarn{margin-top:8px;font-size:13px;font-weight:600}

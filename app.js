@@ -474,6 +474,7 @@
       if (idOf(p.path)) stepMap().then(function (m) { var g = m[idOf(p.path)]; if (g && $('pid')) $('pid').insertAdjacentHTML('beforeend', ' · <a href="#/step/' + encodeURIComponent(g) + '">' + esc(stepNo(g)) + '</a>' + areaChip(pageArea(p.path, m))); });
       tools(p, r.toc);
       if (asks) lookPanelInit(p);
+      if (Looks.isLook(p.path)) labelPics($('view').querySelector('article'));
       var el = frag && document.getElementById(frag); if (el && $('agentpart') && $('agentpart').contains(el)) $('agentpart').open = true;
       if (el) el.scrollIntoView(); else window.scrollTo(0, 0);
     }).catch(fail);
@@ -841,6 +842,36 @@
   }
   function lookHint(p) {
     return '<div class="lookhint">' + lookPill(Looks.answerOf(p.body)) + '<span class="note">Look at the pictures, then answer at the bottom.</span><button class="btn q" id="la-jump">Answer ↓</button></div>';
+  }
+  /* Every picture on a look page gets a letter (A, B, C…), so that an answer can name the picture it means. A pair with a
+     handle is one letter. Pressing a letter starts or extends the answer with "Picture A: ". */
+  function labelPics(art) {
+    if (!art) return;
+    var items = [].slice.call(art.querySelectorAll('.dg-cmp, figure.pic')).filter(function (el) { return el.classList.contains('dg-cmp') || !el.closest('.dg-cmp'); });
+    if (items.length < 2) return;
+    function name(i) { return i < 26 ? String.fromCharCode(65 + i) : String(i + 1); }
+    function refer(n) {
+      var t = $('la-text'); if (!t) return;
+      if ($('la-note').hidden && $('la-bad')) $('la-bad').click();
+      t.value = t.value.replace(/\s*$/, '') + (t.value.trim() ? '\n' : '') + 'Picture ' + n + ': ';
+      $('lookans').scrollIntoView({ behavior: 'smooth', block: 'center' }); t.focus(); t.setSelectionRange(t.value.length, t.value.length);
+    }
+    var chips = '';
+    items.forEach(function (el, i) {
+      var n = name(i), b = document.createElement('button'); b.type = 'button'; b.className = 'piclab'; b.textContent = n;
+      b.title = 'Picture ' + n + ': press to say something about it in your answer'; b.setAttribute('aria-label', b.title);
+      b.addEventListener('click', function (e) { e.stopPropagation(); refer(n); });
+      if (el.classList.contains('dg-cmp')) { var row = document.createElement('div'); row.className = 'picrow'; row.appendChild(b); var s = document.createElement('span'); s.textContent = 'Two pictures on top of each other: drag the handle'; row.appendChild(s); el.insertBefore(row, el.firstChild); }
+      else { el.classList.add('lab'); el.insertBefore(b, el.firstChild); }
+      el.id = el.id || 'pic-' + n;
+      chips += '<button type="button" class="chip" data-pic="' + n + '">' + n + '</button>';
+    });
+    var note = $('la-note');
+    if (note) {
+      var r = document.createElement('div'); r.className = 'refrow'; r.innerHTML = '<span>About which picture?</span>' + chips;
+      note.insertBefore(r, note.firstChild);
+      r.querySelectorAll('[data-pic]').forEach(function (c) { c.addEventListener('click', function () { refer(c.getAttribute('data-pic')); }); });
+    }
   }
   function lookPanel(p) {
     var a = Looks.answerOf(p.body), last = Looks.answers(p.body).slice(-1)[0];

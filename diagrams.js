@@ -39,6 +39,13 @@
    plots that share a group: follow the same moment. Tap a name in the legend to hide or show it.
    Options: title:, x:, y:, series:, dashed:, mark: (repeatable), target: (repeatable), group:, height:
 
+   Two pictures on top of each other, with a handle: two ordinary pictures right after each other (one paragraph) whose
+   captions begin with "Left, <label>:" and "Right, <label>:". Same view and same size. Without this script they are
+   simply two pictures.
+
+   ![Left, draft (p): the wet track](img/p.jpg "source: ...")
+   ![Right, draft (q): the same view](img/q.jpg "source: ...")
+
    Every block may also carry id: (a short name, stable over time) and source: (where its numbers come from: files,
    Perforce paths with the change number, the command that made them). The viewer shows the source under the
    chart and offers "Copy for an agent", so a person can hand an agent the exact chart and its data.
@@ -335,8 +342,94 @@
     var pre = code.parentNode; pre.parentNode.replaceChild(box, pre);
     return true;
   }
+  /* ---------- two pictures with a handle ---------- */
+  var SIDE = /^\s*(Left|Right),\s*([^:]{1,60}):\s*/;
+  // The local Irulan writes a picture as img, br, span.note; the online one as figure.pic, whose img arrives later.
+  function pictureParts(scope) {
+    var out = [];
+    Array.prototype.slice.call(scope.querySelectorAll('figure.pic')).forEach(function (f) { out.push({ el: f, cap: f.querySelector('figcaption'), src: f.querySelector('.dg-src'), end: f }); });
+    Array.prototype.slice.call(scope.querySelectorAll('p > img')).forEach(function (im) {
+      var br = im.nextElementSibling, note = br && br.tagName === 'BR' ? br.nextElementSibling : null;
+      if (note && note.className === 'note') out.push({ el: im, cap: note, br: br, end: note });
+    });
+    return out;
+  }
+  function nextTo(a, b) {      // nothing but white space, a line break or an empty paragraph stands between them
+    var n = a.nextSibling;
+    while (n && n !== b) { if (n.textContent.trim() || (n.nodeType === 1 && !/^(BR|P)$/.test(n.tagName))) return false; n = n.nextSibling; }
+    return n === b;
+  }
+  function compare(left, right) {
+    var box = h('div', 'dg dg-cmp'), view = h('div', 'dg-cmpview'), grip = h('div', 'dg-cmpgrip'), knob = h('span', 'dg-cmpknob'), notes = h('div', 'dg-cmpnotes');
+    var names = [], at = 50, from = null, drag = false, moved = false;
+    left.end.parentNode.insertBefore(box, left.el);
+    [right, left].forEach(function (p) {
+      var side = p === left ? 'left' : 'right', layer = h('div', 'dg-cmplayer ' + side), name = SIDE.exec(p.cap.textContent)[2];
+      name = name.charAt(0).toUpperCase() + name.slice(1); names[p === left ? 0 : 1] = name;
+      if (p.br) p.br.parentNode.removeChild(p.br);
+      layer.appendChild(p.el); layer.appendChild(h('span', 'dg-cmplab', name)); view.appendChild(layer);
+      p.layer = layer;
+    });
+    // Where the pictures come from stays on the page, folded, so that the two captions can be read.
+    var from_ = h('details', 'dg-cmpsrc'); from_.appendChild(h('summary', '', 'Where these pictures come from'));
+    [left, right].forEach(function (p) {
+      var br = p.src ? null : p.cap.querySelector('br'), src = p.src;
+      if (br) { src = h('div'); while (br.nextSibling) src.appendChild(br.nextSibling); br.parentNode.removeChild(br); }
+      notes.appendChild(p.cap); if (src) from_.appendChild(src);
+    });
+    if (from_.childNodes.length > 1) notes.appendChild(from_);
+    grip.appendChild(knob); view.appendChild(grip); box.appendChild(view); box.appendChild(notes);
+    grip.tabIndex = 0; grip.setAttribute('role', 'slider'); grip.setAttribute('aria-label', names[0] + ' on the left, ' + names[1] + ' on the right');
+    grip.setAttribute('aria-valuemin', '0'); grip.setAttribute('aria-valuemax', '100');
+    function set(v) {
+      at = Math.max(0, Math.min(100, v));
+      left.layer.style.clipPath = left.layer.style.webkitClipPath = 'inset(0 ' + (100 - at) + '% 0 0)';
+      right.layer.style.clipPath = right.layer.style.webkitClipPath = 'inset(0 0 0 ' + at + '%)';
+      grip.style.left = at + '%'; grip.setAttribute('aria-valuenow', String(Math.round(at)));
+    }
+    function to(e) { var r = view.getBoundingClientRect(); set((e.clientX - r.left) / r.width * 100); }
+    function hold(e) { drag = moved = true; try { view.setPointerCapture(e.pointerId); } catch (x) { /* the pointer has gone */ } to(e); }
+    view.addEventListener('pointerdown', function (e) {
+      if (e.button) return;
+      from = [e.clientX, e.clientY]; moved = false;
+      if (e.pointerType === 'mouse' || grip.contains(e.target)) hold(e);
+    });
+    // A finger that goes up or down scrolls the page (touch-action: pan-y); one that goes sideways moves the handle.
+    view.addEventListener('pointermove', function (e) {
+      if (from && !drag) { var dx = Math.abs(e.clientX - from[0]), dy = Math.abs(e.clientY - from[1]); if (dx > 6 && dx > dy) hold(e); }
+      else if (drag) to(e);
+    });
+    function stop() { from = null; drag = false; }
+    view.addEventListener('pointerup', stop); view.addEventListener('pointercancel', stop);
+    view.addEventListener('click', function (e) { e.stopPropagation(); if (!moved) to(e); }, true);      // a tap jumps there; the picture does not zoom
+    view.addEventListener('dragstart', function (e) { e.preventDefault(); });
+    grip.addEventListener('keydown', function (e) {
+      var st = { ArrowLeft: -2, ArrowRight: 2 }[e.key];
+      if (st) set(at + st * (e.shiftKey ? 5 : 1)); else if (e.key === 'Home') set(0); else if (e.key === 'End') set(100); else return;
+      e.preventDefault();
+    });
+    // Two pictures of another shape do not show the same view: say so instead of comparing them.
+    var shape = {};
+    view.addEventListener('load', function (e) {
+      if (e.target.tagName !== 'IMG') return;
+      shape[left.layer.contains(e.target) ? 'l' : 'r'] = e.target.naturalWidth / e.target.naturalHeight; check();
+    }, true);
+    function check() { if (shape.l && shape.r && Math.abs(shape.l / shape.r - 1) > 0.01 && !box.querySelector('.dg-cmpwarn')) box.insertBefore(h('div', 'dg-cmpwarn', 'These two pictures have different shapes, so they do not show the same view.'), notes); }
+    [['l', left], ['r', right]].forEach(function (x) { var im = x[1].layer.querySelector('img'); if (im && im.naturalWidth) shape[x[0]] = im.naturalWidth / im.naturalHeight; });
+    check(); set(50);
+    return box;
+  }
+  function compares(scope) {
+    var ps = pictureParts(scope), done = 0;
+    for (var i = 0; i + 1 < ps.length; i++) {
+      var a = ps[i], b = ps[i + 1], l = a.cap && SIDE.exec(a.cap.textContent), r = b.cap && SIDE.exec(b.cap.textContent);
+      if (l && r && l[1] === 'Left' && r[1] === 'Right' && nextTo(a.end, b.el)) { compare(a, b); done++; i++; }
+    }
+    return done;
+  }
+
   function enhance(scope, opts) {
-    var done = 0;
+    var done = compares(scope);
     Array.prototype.slice.call(scope.querySelectorAll('pre > code')).forEach(function (c) { if (fromBlock(c, opts)) done++; });
     return done;
   }
