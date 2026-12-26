@@ -474,7 +474,7 @@
       if (idOf(p.path)) stepMap().then(function (m) { var g = m[idOf(p.path)]; if (g && $('pid')) $('pid').insertAdjacentHTML('beforeend', ' · <a href="#/step/' + encodeURIComponent(g) + '">' + esc(stepNo(g)) + '</a>' + areaChip(pageArea(p.path, m))); });
       tools(p, r.toc);
       if (asks) lookPanelInit(p);
-      if (Looks.isLook(p.path)) labelPics($('view').querySelector('article'));
+      if (Looks.isLook(p.path)) { try { labelPics($('view').querySelector('article')); } catch (e) { if (window.console) console.error(e); } }
       var el = frag && document.getElementById(frag); if (el && $('agentpart') && $('agentpart').contains(el)) $('agentpart').open = true;
       if (el) el.scrollIntoView(); else window.scrollTo(0, 0);
     }).catch(fail);
@@ -888,9 +888,9 @@
     // Any two single pictures can be put next to each other: pick two letters.
     var singles = items.filter(function (el) { return !el.classList.contains('dg-cmp'); });
     if (singles.length > 1) {
-      var pick = document.createElement('div'); pick.className = 'cmppick', picked = [];
+      var pick = document.createElement('div'), picked = []; pick.className = 'cmppick';
       pick.innerHTML = '<span>Compare two pictures:</span>' + singles.map(function (el) { var n = name(items.indexOf(el)); return '<button type="button" class="chip" data-cp="' + n + '">' + n + '</button>'; }).join('') + '<span class="s" id="cmp-msg"></span><div id="cmp-out"></div>';
-      var h2 = art.querySelector('h2'); art.insertBefore(pick, h2 || art.firstChild.nextSibling);
+      var h2 = [].slice.call(art.children).filter(function (c) { return c.tagName === 'H2'; })[0]; art.insertBefore(pick, h2 || singles[0].parentNode === art ? (h2 || singles[0]) : art.firstChild);
       pick.querySelectorAll('[data-cp]').forEach(function (c) { c.addEventListener('click', function () {
         var n = c.getAttribute('data-cp'), at = picked.indexOf(n);
         if (at >= 0) picked.splice(at, 1); else { picked.push(n); if (picked.length > 2) picked.shift(); }
