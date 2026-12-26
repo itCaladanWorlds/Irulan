@@ -294,16 +294,18 @@
       function drawNeeds() {
         if (!$('needs')) return;
         var ix = mine.map(function (t, i) { return i; }), kindOf_ = function (i) { return askKind(mine[i]).k; };
-        var dec = ix.filter(function (i) { return kindOf_(i) === 'ask' && !isDone(mine[i]); }), done = ix.filter(function (i) { return isDone(mine[i]); });
+        var ready = function (t) { return !!(decisionIn(String(t.more || '').replace(/\*\*/g, '')) || t.dec); };
+        var open_ = ix.filter(function (i) { return kindOf_(i) === 'ask' && !isDone(mine[i]); }), dec = open_.filter(function (i) { return ready(mine[i]); }), raw = open_.filter(function (i) { return !ready(mine[i]); }), done = ix.filter(function (i) { return isDone(mine[i]); });
         var looks = ix.filter(function (i) { return kindOf_(i) === 'look'; }), mach = ix.filter(function (i) { return /^(approve|say|hands)$/.test(kindOf_(i)); });
         var cur = dec.filter(function (i) { return answerKey(mine[i]) === needFocus; })[0]; if (cur === undefined) cur = dec[0];
         var qOf = function (t) { return t.asked ? t.title : askText(t).replace(/^by hand:\s*/i, '').replace(SAY, ''); };
         if ($('todayline')) { var bld = all.filter(function (t) { return t.status === 'doing'; }).length, n = dec.length + looks.length; $('todayline').textContent = (n ? (n === 1 ? 'One decision waits for you' : n + ' decisions wait for you') : 'No decision is waiting for you') + (bld ? ', and ' + bld + ' ' + (bld === 1 ? 'task is' : 'tasks are') + ' being built.' : '.'); }
-        $('needs').innerHTML = '<div class="bar flush"><h2>Needs you</h2><span class="big' + (dec.length ? ' on' : '') + '">' + dec.length + '</span><span class="note">to decide' + (mach.length ? ', ' + mach.length + ' at a machine' : '') + '</span><span class="sp"></span>' + more + '</div>' +
+        $('needs').innerHTML = '<div class="bar flush"><h2>Needs you</h2><span class="big' + (dec.length ? ' on' : '') + '">' + dec.length + '</span><span class="note">to decide' + (mach.length ? ', ' + mach.length + ' at a machine' : '') + (raw.length ? ', ' + raw.length + ' not ready' : '') + '</span><span class="sp"></span>' + more + '</div>' +
           '<p class="nsend" id="nsend" role="status"></p>' + (cur !== undefined ? '<div class="nfocus"><div class="nstep">Decision ' + (dec.indexOf(cur) + 1) + ' of ' + dec.length + '</div>' + needRow(mine[cur], cur, false, dec.length < 2) + '</div>' : '<p class="none">No decision is waiting for you.</p>') +
           (dec.length > 1 ? '<div class="nqueue"><div class="lab">Then</div>' + dec.filter(function (i) { return i !== cur; }).map(function (i) { return '<button type="button" class="nrow" data-focus="' + i + '"><span>' + esc(qOf(mine[i])) + '</span><i>›</i></button>'; }).join('') + '</div>' : '') +
           (looks.length ? '<a class="nrow nlook" href="#/looks"><span>' + (looks.length === 1 ? 'One picture to look at' : looks.length + ' pictures to look at') + '</span><i>›</i></a>' : '') +
           (mach.length ? '<details class="parked nmachs"><summary>At a machine: ' + mach.length + ' (not from your phone)</summary>' + mach.map(function (i) { return '<details class="nmach"><summary><span class="nk">' + KLAB[kindOf_(i)] + '</span><span>' + esc(qOf(mine[i])) + '</span></summary>' + needRow(mine[i], i, false, true) + '</details>'; }).join('') + '</details>' : '') +
+          (raw.length ? '<details class="parked nmachs"><summary>Not ready for you: ' + raw.length + ' (PLAN has not written them plainly yet)</summary><p class="note">A question belongs in your list only with three plain lines: how it is now, what changes, what it means for you. These lack them. You can still answer one here if you know it.</p>' + raw.map(function (i) { return '<details class="nmach"><summary><span>' + esc(qOf(mine[i])) + '</span></summary>' + needRow(mine[i], i, false, true) + '</details>'; }).join('') + '</details>' : '') +
           (done.length ? '<details class="parked"><summary>Answered by you, PLAN is picking ' + (done.length === 1 ? 'it' : 'them') + ' up: ' + done.length + '</summary>' + done.map(function (i) { return needRow(mine[i], i, false, true); }).join('') + '</details>' : '');   // parked work is not shown here: it needs nothing from him and has its place under Steps
         var shownKey = cur !== undefined ? answerKey(mine[cur]) : '', fc = $('needs').querySelector('.nfocus');
         if (fc && needShown !== null && shownKey !== needShown) fc.classList.add('nin');
@@ -312,7 +314,11 @@
         $('needs').querySelectorAll('[data-focus]').forEach(function (b) { b.addEventListener('click', function () { needFocus = answerKey(mine[+b.getAttribute('data-focus')]); drawNeeds(); var f = $('needs').querySelector('.nfocus'); if (f) f.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }); });
         $('needs').querySelectorAll('[data-skip]').forEach(function (b) { b.addEventListener('click', function () { var at = dec.indexOf(+b.getAttribute('data-skip')); needFocus = answerKey(mine[dec[(at + 1) % dec.length]]); drawNeeds(); }); });
       }
-      drawNeeds();
+      // A task's plain lines live in its brief: read them first, so that a card is complete when it appears, or is set aside as not ready.
+      Promise.all(mine.map(function (t) {
+        var id = briefId(t), b = id && pathFor('tasks/alpha/' + id + '-'); if (!b || askKind(t).k !== 'ask') return null;
+        return (decCache[b] = decCache[b] || rpc('irulan_page', { path: b })).then(function (p) { t.dec = (p && decisionOf(p.body)) || null; }).catch(function () {});
+      })).then(drawNeeds, drawNeeds);
       machines($('machines'), all);
       var prog = {}, by_ = {}; all.forEach(function (t) { var g = t.fields && t.fields.gate; if (g) (by_[g] = by_[g] || []).push(t); });
       Object.keys(by_).forEach(function (g) { var ts = by_[g]; prog[g] = { done: ts.filter(function (t) { return t.status === 'done'; }).length, total: ts.length, started: ts.some(function (t) { return t.status === 'done' || t.status === 'doing' || t.status === 'waiting'; }) }; });
@@ -844,6 +850,7 @@
   }
   function needRow(t, i, inTask, last) {
     var id = briefId(t), b = id && pathFor('tasks/alpha/' + id + '-'), k = askKind(t), s = shortOf(t), act = '';
+    if (!s.four && t.dec) { s.four = t.dec; if (!s.adv && t.dec.advice) s.adv = t.dec.advice.replace(/[.\s]+$/, ''); }
     var q = t.asked ? t.title : askText(t).replace(/^by hand:\s*/i, ''); if (k.k === 'say' && !t.asked) q = q.replace(SAY, '').replace(/\s+$/, '');
     var name = t.asked ? '' : (t.title || '').replace(new RegExp('^' + id + '\\s+'), '').replace(new RegExp('^' + id + '\\s+—\\s+'), '');
     if (k.k === 'approve') {
