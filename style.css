@@ -298,3 +298,6 @@ figure.pic.zoom{position:fixed;inset:0;z-index:50;margin:0!important;background:
 @keyframes nring{from{box-shadow:0 0 0 3px var(--accent-soft),var(--shadow-2)}to{box-shadow:0 0 0 3px transparent,var(--shadow-2)}}
 @keyframes nstep{0%{opacity:0}25%{opacity:1;color:var(--accent)}100%{color:var(--muted)}}
 @media(prefers-reduced-motion:reduce){.ncard.nout,.nfocus.nin .ncard,.nfocus.nin .nstep{animation:none}}
+
+/* A look's answer, the same shape as a decision */
+.lookans .nwrite textarea{height:44px}.lookans .nact{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.lookans .nact .btn{min-width:72px}.lookans .ndone{font-size:14px;color:var(--ink2)}.lookans #la-next{margin-top:10px}.lookans .refrow{margin-bottom:6px}

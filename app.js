@@ -1041,7 +1041,7 @@
     function name(i) { return i < 26 ? String.fromCharCode(65 + i) : String(i + 1); }
     function refer(n) {
       var t = $('la-text'); if (!t) return;
-      if ($('la-note').hidden && $('la-bad')) $('la-bad').click();
+      if ($('la-form') && $('la-form').hidden && $('la-again')) $('la-again').click();
       t.value = t.value.replace(/\s*$/, '') + (t.value.trim() ? '\n' : '') + 'Picture ' + n + ': ';
       $('lookans').scrollIntoView({ behavior: 'smooth', block: 'center' }); t.focus(); t.setSelectionRange(t.value.length, t.value.length);
     }
@@ -1109,31 +1109,40 @@
       r.querySelectorAll('[data-pic]').forEach(function (c) { c.addEventListener('click', function () { refer(c.getAttribute('data-pic')); }); });
     }
   }
+  /* The answer to a look works like a decision in "Needs you": a one-line note that grows, and two buttons. Good alone is one tap,
+     Good with a note is "good, but…", and Needs work says what is off. The tap shows at once; the saving goes on behind. */
   function lookPanel(p) {
     var a = Looks.answerOf(p.body), last = Looks.answers(p.body).slice(-1)[0];
-    return '<section class="card lookans" id="lookans"><div class="bar flush"><h2>Your answer</h2>' + lookPill(a) + '</div>' +
-      '<p class="note">You can answer again later; the newest answer counts.</p>' +
+    return '<section class="card lookans" id="lookans"><div class="bar flush"><h2>Your answer</h2><span id="la-pill">' + lookPill(a) + '</span></div>' +
       (last ? '<p class="note la">Latest: ' + esc(last) + '</p>' : '') +
-      '<div id="la-note" hidden><textarea id="la-text" class="short" placeholder="What is off? Say it the way you would to a person."></textarea></div>' +
-      '<div class="bar flush"><button class="btn" id="la-good">Good</button><button class="btn q" id="la-bad">Needs work</button><button class="btn" id="la-send" hidden>Send</button><button class="btn q" id="la-cancel" hidden>Cancel</button></div>' +
-      '<p class="note err" id="la-msg" role="status"></p></section>';
+      '<div id="la-form"><div id="la-note" class="nwrite"><textarea id="la-text" rows="1" placeholder="Note (needed for needs work)" aria-label="A note to go with your answer"></textarea></div>' +
+      '<div class="nact"><button class="btn" id="la-good">Good</button><button class="btn q" id="la-bad">Needs work</button></div></div>' +
+      '<div id="la-done" hidden></div><p class="note" id="la-msg" role="status"></p></section>';
   }
   function lookPanelInit(p) {
     $('la-jump').addEventListener('click', function () { $('lookans').scrollIntoView({ behavior: 'smooth', block: 'center' }); });
-    function msg(t, good) { $('la-msg').textContent = t || ''; $('la-msg').classList.toggle('err', !good); $('la-msg').classList.toggle('okmsg', !!good); }
-    function ask(on) { $('la-note').hidden = !on; $('la-send').hidden = !on; $('la-cancel').hidden = !on; $('la-good').hidden = on; $('la-bad').hidden = on; if (on) $('la-text').focus(); }
+    var ta = $('la-text');
+    ta.addEventListener('input', function () { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight + 2, Math.round(window.innerHeight * 0.4)) + 'px'; if ($('la-msg').textContent) $('la-msg').textContent = ''; });
+    function msg(t, kind) { var m = $('la-msg'); m.textContent = t || ''; m.className = 'note' + (kind === 'bad' ? ' err' : kind === 'good' ? ' okmsg' : ''); }
+    function shown(done) { $('la-form').hidden = !!done; $('la-done').hidden = !done; }
     function send(verdict, note) {
-      var u = (state.user || '').split('@')[0], who = u ? u.charAt(0).toUpperCase() + u.slice(1) : 'Eugenio';
-      ['la-good', 'la-bad', 'la-send'].forEach(function (id) { $(id).disabled = true; }); msg('Sending…');
-      rpc('irulan_request', { kind: 'edit', path: p.path, base_changed_at: p.changed_at, body: Looks.withAnswer(p.body, verdict, note, who, new Date()) }).then(function () {
-        msg('Sent. The Mac mini saves your answer in a moment and this page updates by itself.', true); ask(false);
-        if (refreshNow) refreshNow();
-      }).catch(function (e) { ['la-good', 'la-bad', 'la-send'].forEach(function (id) { $(id).disabled = false; }); msg((e && e.message) || 'Could not send. Try again.'); });
+      var u = (state.user || '').split('@')[0], who = u ? u.charAt(0).toUpperCase() + u.slice(1) : 'Eugenio', label = verdict === 'good' ? 'Good' : 'Needs work';
+      $('la-done').innerHTML = '<p class="ndone">You answered: <b>' + label + '</b>' + (note ? ', “' + esc(note) + '”' : '') + '. <button class="lnk" id="la-again">Change</button></p><p id="la-next"></p>';
+      $('la-pill').innerHTML = lookPill(verdict); shown(true); msg('Saving your answer…');
+      $('la-again').addEventListener('click', function () { shown(false); msg(''); ta.focus(); });
+      delete lookCache[p.path];
+      // Built on the page as it is right now, so a changed answer does not collide with the one before it.
+      rpc('irulan_page', { path: p.path }).then(function (fresh) { var f = fresh || p; return rpc('irulan_request', { kind: 'edit', path: p.path, base_changed_at: f.changed_at, body: Looks.withAnswer(f.body, verdict, note, who, new Date()) }); }).then(function () {
+        msg('Your answer is sent.', 'good'); if (refreshNow) refreshNow();
+      }).catch(function (e) { shown(false); $('la-pill').innerHTML = lookPill(Looks.answerOf(p.body)); msg('Your answer could not be sent (' + ((e && e.message) || 'no connection') + '). Press the button again.', 'bad'); });
+      // What to look at next, so he need not go back to the list.
+      Promise.all(lookList().filter(function (x) { return x.path !== p.path; }).map(lookInfo)).then(function (all) {
+        var w = all.filter(function (x) { return x && x.asks && x.answer === 'waiting'; }), el = $('la-next'); if (!el) return;
+        el.innerHTML = w.length ? '<a class="btn" href="' + link(w[0].path) + '">Next look: ' + esc(w[0].title) + ' ›</a>' + (w.length > 1 ? ' <span class="note">' + (w.length - 1) + ' more after it</span>' : '') : '<span class="note">No other picture is waiting for you.</span>';
+      }).catch(function () {});
     }
-    $('la-good').addEventListener('click', function () { send('good', ''); });
-    $('la-bad').addEventListener('click', function () { msg(''); ask(true); });
-    $('la-cancel').addEventListener('click', function () { msg(''); ask(false); });
-    $('la-send').addEventListener('click', function () { var t = $('la-text').value.trim(); if (!t) return msg('Say what is off, so PLAN knows what to fix.'); send('needs-work', t); });
+    $('la-good').addEventListener('click', function () { send('good', ta.value.trim()); });
+    $('la-bad').addEventListener('click', function () { var t = ta.value.trim(); if (!t) { msg('Say what is off in the note, then press Needs work again.'); ta.focus(); return; } send('needs-work', t); });
   }
   function looksHome() {
     looksBadge().then(function (n) { var el = $('lookshome'); if (!el || !n) return; el.hidden = false; el.innerHTML = '<b>' + n + (n === 1 ? ' picture is' : ' pictures are') + ' waiting for your eye</b><span class="note">Open Looks, look, and press Good or Needs work.</span>'; });
