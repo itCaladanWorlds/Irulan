@@ -254,3 +254,5 @@ figure.pic.zoom{position:fixed;inset:0;z-index:50;margin:0!important;background:
 
 /* The four fixed lines of a decision, under a Needs-you entry */
 .ndec dl{margin:8px 0 10px;padding:10px 12px;border-radius:var(--r);background:var(--raised);display:grid;gap:2px}.ndec dt{font-size:12px;font-weight:600;color:var(--muted);margin-top:6px}.ndec dt:first-child{margin-top:0}.ndec dd{margin:0;font-size:14px;line-height:1.45}.ndec dt:last-of-type+dd{font-weight:600}.ndec .s{display:block;margin:4px 0 8px}
+
+.nmore{margin:4px 0 10px;font-size:14px;color:var(--ink2)}.nmore>summary{cursor:pointer;list-style:none}.nmore>summary::-webkit-details-marker{display:none}.nmore[open]>summary{display:none}.nmore p{margin:0;line-height:1.5}

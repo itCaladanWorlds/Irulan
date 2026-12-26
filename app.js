@@ -261,7 +261,8 @@
     // Task status has one home, Mentat's tables. A founder may read them; if that fails the page still stands.
     Promise.all([
       sb.schema('work').from('items').select('id,title,status,waiting_on,fields').is('archived_at', null).eq('kind', 'task').limit(1000),
-      sb.schema('work').from('deps').select('from_id,to_id').limit(5000)
+      sb.schema('work').from('deps').select('from_id,to_id').limit(5000),
+      rpc('irulan_page', { path: ASKED }).catch(function () { return null; })   // what PLAN and BUILD asked in their tabs
     ]).then(function (rs) {
       if (!$('needs')) return;
       var r = rs[0], dr = rs[1], appr = pathFor('docs/records/APPROVALS.md');
@@ -271,6 +272,12 @@
       var isParked = function (t) { return /^PLAN:\s*parked/i.test(t.waiting_on || ''); };   // parked work waits for nobody: it is not a question
       var parked = all.filter(function (t) { return t.status === 'waiting' && isParked(t); }).sort(function (a, b) { return idNum(briefId(a)) - idNum(briefId(b)); });
       var mine = all.filter(function (t) { return t.status === 'waiting' && !isParked(t); }).sort(function (a, b) { return idNum(briefId(a)) - idNum(briefId(b)); });
+      // Everything asked in a tab is on the page "Asked in chat" too: its open lines belong in this list, once each.
+      var norm = function (x) { return String(x || '').toLowerCase().replace(/[^a-z0-9]+/g, ''); };
+      askedItems(rs[2] && rs[2].body).forEach(function (q) {
+        var nq = norm(q.title), same = mine.concat(parked).filter(function (t) { var nt = norm(askText(t).replace(/^by hand:\s*/i, '')); return nt && nq && (nt.indexOf(nq) >= 0 || nq.indexOf(nt) >= 0); })[0];
+        if (same) { if (!same.more) same.more = q.more; } else mine.push(q);
+      });
       if ($('todayline')) { var bld = all.filter(function (t) { return t.status === 'doing'; }).length; $('todayline').textContent = (mine.length ? (mine.length === 1 ? 'One thing waits for you' : mine.length + ' things wait for you') : 'Nothing is waiting on you right now') + (bld ? ', and ' + bld + ' ' + (bld === 1 ? 'task is' : 'tasks are') + ' being built.' : '.'); }
       mine.sort(function (x, y) { return KORD[askKind(x).k] - KORD[askKind(y).k] || idNum(briefId(x)) - idNum(briefId(y)); });
       $('needs').innerHTML = '<div class="bar flush"><h2>Needs you</h2><span class="big' + (mine.length ? ' on' : '') + '">' + mine.length + '</span><span class="sp"></span>' + more + '</div>' +
@@ -715,10 +722,26 @@
   // A note that ends in: Type in BUILD: "the exact words" is something only his own words in that tab can allow
   // (a session's safety check trusts what he types there, never a file). The words are shown ready to copy.
   var SAY = /Type in (BUILD|PLAN):\s*["“]([^"”]{8,600})["”]/i;
+  var ASKED = 'docs/records/ASKED.md';
+  function askedItems(body) {
+    var open = /\n## Open\n([\s\S]*?)(\n## |$)/.exec(body || ''), out = [];
+    if (!open) return out;
+    open[1].split('\n').forEach(function (l, n) {
+      var m = /^- (hands|question):\s*\*\*(.+?)\*\*\s*(.*)$/.exec(l); if (!m) return;
+      var title = m[2].replace(/:\s*$/, '').trim();
+      out.push({ id: 'asked', asked: m[1], title: title, more: m[3].trim(), status: 'waiting', waiting_on: 'Eugenio: ' + title, fields: {} });
+    });
+    return out;
+  }
   function askText(t) { return String(t.waiting_on || '').replace(/^Eugenio:\s*/, '').replace(/^needs you:\s*/i, ''); }
   function askKind(t) {
     var w = askText(t), m = /Approve shelf (\d+) with approve\.sh/i.exec(w);
     if (m) return { k: 'approve', shelf: m[1] };
+    if (t.asked) {
+      var st = /in the (BUILD|PLAN) tab/i.exec(w), sw = st && /^["“]([^"”]{8,600})["”]/.exec(t.more || '');
+      if (sw) return { k: 'say', tab: st[1].toUpperCase(), words: sw[1].trim() };
+      return { k: t.asked === 'hands' ? 'hands' : 'ask' };
+    }
     var sy = SAY.exec(w); if (sy) return { k: 'say', tab: sy[1].toUpperCase(), words: sy[2].trim() };
     if (/\b(pictures?|ring|looks?|clips?|drafts? \([a-z]\))\b/i.test(w)) return { k: 'look' };
     if (/\b(laptop|rules window|screen|order the|plug|sitting|password)\b/i.test(w)) return { k: 'hands' };
@@ -738,13 +761,22 @@
     });
     return n >= 2 ? out : null;
   }
+  function decisionIn(text) {
+    var re = /(Now|What changes|What it means for you|PLAN recommends):\s*/g, hits = [], m, out = {}, key = { 'now': 'now', 'what changes': 'change', 'what it means for you': 'means', 'plan recommends': 'advice' };
+    while ((m = re.exec(text || ''))) hits.push({ k: key[m[1].toLowerCase()], at: m.index, end: re.lastIndex });
+    hits.forEach(function (h, i) { if (!out[h.k]) out[h.k] = text.slice(h.end, i + 1 < hits.length ? hits[i + 1].at : text.length).replace(/\*\*/g, '').trim(); });
+    return hits.length >= 2 ? out : null;
+  }
+  function decHtml(d) { return '<dl>' + DLAB.map(function (x) { return d[x[0]] ? '<dt>' + x[1] + '</dt><dd>' + esc(d[x[0]]) + '</dd>' : ''; }).join('') + '</dl>'; }
   var decCache = {};
   function decisions(mine) {
     mine.forEach(function (t, i) {
-      var id = briefId(t), b = id && pathFor('tasks/alpha/' + id + '-'), k = askKind(t).k; if (!b || k === 'look') return;
+      var id = briefId(t), b = id && pathFor('tasks/alpha/' + id + '-'), k = askKind(t).k, inl = decisionIn(t.more);
+      if (inl) { if ($('nd-' + i)) $('nd-' + i).innerHTML = decHtml(inl); return; }
+      if (!b || k === 'look') return;
       (decCache[b] = decCache[b] || rpc('irulan_page', { path: b })).then(function (p) {
         var el = $('nd-' + i), d = p && decisionOf(p.body); if (!el) return;
-        el.innerHTML = d ? '<dl>' + DLAB.map(function (x) { return d[x[0]] ? '<dt>' + x[1] + '</dt><dd>' + esc(d[x[0]]) + '</dd>' : ''; }).join('') + '</dl>'
+        el.innerHTML = d ? decHtml(d)
           : '<p class="s">PLAN has not written the plain summary for this one yet (now, what changes, what it means, its advice).</p>';
       }).catch(function () {});
     });
@@ -771,12 +803,12 @@
           '<div class="nwrite" id="nw-' + i + '" hidden><textarea id="nt-' + i + '" rows="3" placeholder="Your answer, or the reason for a no"></textarea><div class="nact"><button class="btn" data-send="' + i + '">Send</button><button class="btn q" data-cancel="' + i + '">Cancel</button></div></div>';
     }
     return '<div class="nitem k-' + k.k + '"><div class="nh">' + (b ? '<a href="' + link(b) + '">' + head + '</a>' : '<span>' + head + '</span>') + '<span class="nk">' + KLAB[k.k] + '</span></div>' +
-      (w ? '<p class="nw">' + esc(w) + '</p>' : '') + '<div class="ndec" id="nd-' + i + '"></div>' + act + '<p class="nmsg" id="nm-' + i + '" role="status"></p></div>';
+      (w && !t.asked ? '<p class="nw">' + esc(w) + '</p>' : '') + '<div class="ndec" id="nd-' + i + '"></div>' + (t.more && !decisionIn(t.more) && k.k !== 'say' ? (t.more.length > 220 ? '<details class="nmore"><summary>' + esc(t.more.slice(0, 150).replace(/\s\S*$/, '')) + '… <u>more</u></summary><p>' + esc(t.more.replace(/\*\*/g, '')) + '</p></details>' : '<p class="nw">' + esc(t.more.replace(/\*\*/g, '')) + '</p>') : '') + act + '<p class="nmsg" id="nm-' + i + '" role="status"></p></div>';
   }
   function answerLine(t, ans, note, now) {
     var u = (state.user || '').split('@')[0], who = u ? u.charAt(0).toUpperCase() + u.slice(1) : 'Eugenio';
     var n = String(note || '').replace(/\s+/g, ' ').replace(/^[#>\-*\s]+/, '').trim().slice(0, 800), q = askText(t).replace(/\s+/g, ' ').slice(0, 160);
-    return '- ' + Looks.stamp(now) + ', ' + who.replace(/[^\w .-]/g, '') + ': ' + (briefId(t) || 'task ' + t.id) + ': ' + ans + (n ? '. ' + n : '') + ' (asked: ' + q + ')';
+    return '- ' + Looks.stamp(now) + ', ' + who.replace(/[^\w .-]/g, '') + ': ' + (t.asked ? 'question' : briefId(t) || 'task ' + t.id) + ': ' + ans + (n ? '. ' + n : '') + ' (asked: ' + q + ')';
   }
   function needsInit(el, mine) {
     function msg(i, t) { var m = $('nm-' + i); if (m) m.textContent = t || ''; }
