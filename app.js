@@ -707,12 +707,16 @@
      The kind is read from Mentat's waiting note. An approval shows its Terminal line to copy (a web page must never be able
      to approve). A question takes Yes, No or a written answer, saved as one line in docs/records/ANSWERS.md through the
      same edit request the Looks buttons use; PLAN reads it there. */
-  var ANSWERS = 'docs/records/ANSWERS.md', KORD = { approve: 0, ask: 1, look: 2, hands: 3 };
-  var KLAB = { approve: 'Approve in Terminal', ask: 'Yes or no', look: 'Look at it', hands: 'By hand' };
+  var ANSWERS = 'docs/records/ANSWERS.md', KORD = { approve: 0, ask: 1, say: 2, look: 3, hands: 4 };
+  var KLAB = { approve: 'Approve in Terminal', ask: 'Yes or no', say: 'Say it in a tab', look: 'Look at it', hands: 'By hand' };
+  // A note that ends in: Type in BUILD: "the exact words" is something only his own words in that tab can allow
+  // (a session's safety check trusts what he types there, never a file). The words are shown ready to copy.
+  var SAY = /Type in (BUILD|PLAN):\s*["“]([^"”]{8,600})["”]/i;
   function askText(t) { return String(t.waiting_on || '').replace(/^Eugenio:\s*/, '').replace(/^needs you:\s*/i, ''); }
   function askKind(t) {
     var w = askText(t), m = /Approve shelf (\d+) with approve\.sh/i.exec(w);
     if (m) return { k: 'approve', shelf: m[1] };
+    var sy = SAY.exec(w); if (sy) return { k: 'say', tab: sy[1].toUpperCase(), words: sy[2].trim() };
     if (/\b(pictures?|ring|looks?|clips?|drafts? \([a-z]\))\b/i.test(w)) return { k: 'look' };
     if (/\b(laptop|rules window|screen|order the|plug|sitting|password)\b/i.test(w)) return { k: 'hands' };
     return { k: 'ask' };
@@ -725,6 +729,10 @@
     if (k.k === 'approve') {
       act = '<div class="ncmd"><code id="nc-' + i + '">cd ~/p4/eugenio-edit &amp;&amp; ~/Git/Ix/tools/station/p4/approve.sh ' + esc(k.shelf) + ' ' + esc(id) + '</code><button class="btn q" data-copy="nc-' + i + '">Copy</button></div>' +
         '<span class="s">Run it in a plain Terminal on the Mac mini, with your Perforce password. If BUILD gave you one joined line for several, use that one.</span>';
+    } else if (k.k === 'say') {
+      w = w.replace(SAY, '').replace(/\s+$/, '');
+      act = '<div class="ncmd"><code id="nc-' + i + '">' + esc(k.words) + '</code><button class="btn q" data-copy="nc-' + i + '">Copy</button></div>' +
+        '<span class="s">If you agree, paste these words into the ' + esc(k.tab) + ' tab. A button here cannot do it: that tab only trusts what you type there yourself.</span>';
     } else if (k.k === 'look') {
       act = '<div class="nact"><a class="btn q" href="#/looks">Open Looks</a></div><span class="s">Look, then press Good or Needs work there.</span>';
     } else if (k.k === 'hands') {
