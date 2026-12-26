@@ -296,6 +296,9 @@
           (looks.length ? '<a class="nrow nlook" href="#/looks"><span>' + (looks.length === 1 ? 'One picture to look at' : looks.length + ' pictures to look at') + '</span><i>›</i></a>' : '') +
           (mach.length ? '<details class="parked nmachs"><summary>At a machine: ' + mach.length + ' (not from your phone)</summary>' + mach.map(function (i) { return '<details class="nmach"><summary><span class="nk">' + KLAB[kindOf_(i)] + '</span><span>' + esc(qOf(mine[i])) + '</span></summary>' + needRow(mine[i], i, false, true) + '</details>'; }).join('') + '</details>' : '') +
           (done.length ? '<details class="parked"><summary>Answered by you, PLAN is picking ' + (done.length === 1 ? 'it' : 'them') + ' up: ' + done.length + '</summary>' + done.map(function (i) { return needRow(mine[i], i, false, true); }).join('') + '</details>' : '');   // parked work is not shown here: it needs nothing from him and has its place under Steps
+        var shownKey = cur !== undefined ? answerKey(mine[cur]) : '', fc = $('needs').querySelector('.nfocus');
+        if (fc && needShown !== null && shownKey !== needShown) fc.classList.add('nin');
+        needShown = shownKey;
         needsRedraw = drawNeeds; needsInit($('needs'), mine, drawNeeds); decisions(mine); showSend();
         $('needs').querySelectorAll('[data-focus]').forEach(function (b) { b.addEventListener('click', function () { needFocus = answerKey(mine[+b.getAttribute('data-focus')]); drawNeeds(); var f = $('needs').querySelector('.nfocus'); if (f) f.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }); });
         $('needs').querySelectorAll('[data-skip]').forEach(function (b) { b.addEventListener('click', function () { var at = dec.indexOf(+b.getAttribute('data-skip')); needFocus = answerKey(mine[dec[(at + 1) % dec.length]]); drawNeeds(); }); });
@@ -760,7 +763,7 @@
   // A note that ends in: Type in BUILD: "the exact words" is something only his own words in that tab can allow
   // (a session's safety check trusts what he types there, never a file). The words are shown ready to copy.
   var SAY = /Type in (BUILD|PLAN):\s*["“]([^"”]{8,600})["”]/i;
-  var ASKED = 'docs/records/ASKED.md', needFocus = null;
+  var ASKED = 'docs/records/ASKED.md', needFocus = null, needShown = null;
   function askedItems(body) {
     var open = /\n## Open\n([\s\S]*?)(\n## |$)/.exec(body || ''), out = [];
     if (!open) return out;
@@ -848,7 +851,7 @@
     } else {
       var a = answered()[answerKey(t)];
       act = a ? '<p class="ndone">You answered: <b>' + esc(a.ans) + '</b>' + (a.note ? ', “' + esc(a.note) + '”' : '') + '. <button class="lnk" data-again="' + i + '">Change</button></p>'
-        : '<div class="nwrite" id="nw-' + i + '"><textarea id="nt-' + i + '" rows="1" placeholder="Add a note if you like (a no needs one)" aria-label="A note to go with your answer"></textarea></div>' +
+        : '<div class="nwrite" id="nw-' + i + '"><textarea id="nt-' + i + '" rows="1" placeholder="Note (needed for a no)" aria-label="A note to go with your answer"></textarea></div>' +
           '<div class="nact"><button class="btn" data-ans="yes" data-i="' + i + '">Yes</button><button class="btn q" data-ans="no" data-i="' + i + '">No</button>' + (!inTask && !last ? '<span class="sp"></span><button class="lnk" data-skip="' + i + '">Later ›</button>' : '') + '</div>';
     }
     var pp = s.page && pathFor(s.page), links = (b && !inTask ? '<a href="' + link(b) + '">Open the task ' + esc(id) + '</a>' : '') + (pp ? '<a href="' + link(pp) + '">Open the page</a>' : '');
@@ -928,7 +931,11 @@
     el.querySelectorAll('[data-ans]').forEach(function (b) { b.addEventListener('click', function () {
       var i = +b.getAttribute('data-i'), ans = b.getAttribute('data-ans'), ta = $('nt-' + i), v = ta ? ta.value.trim() : '';
       if (ans === 'no' && !v) { msg(i, 'Say why in the note, then press No again.'); if (ta) ta.focus(); return; }
-      send(i, ans, v);
+      // The answered card leaves to the side with its answer stamped on it; the next one then comes in from the other side.
+      var card = b.closest('.ncard'), calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      el.querySelectorAll('[data-i="' + i + '"]').forEach(function (x) { x.disabled = true; });
+      if (card && !calm) { card.setAttribute('data-stamp', ans === 'yes' ? 'Yes' : 'No'); card.classList.add('nout', ans === 'yes' ? 'oy' : 'on'); setTimeout(function () { send(i, ans, v); }, 420); }
+      else send(i, ans, v);
     }); });
     el.querySelectorAll('[data-write]').forEach(function (b) { b.addEventListener('click', function () { var i = +b.getAttribute('data-write'); chose(i, 'write'); $('nw-' + i).hidden = false; $('nw-' + i).removeAttribute('data-no'); $('nt-' + i).focus(); msg(i, ''); }); });
     el.querySelectorAll('[data-cancel]').forEach(function (b) { b.addEventListener('click', function () { var i = +b.getAttribute('data-cancel'); chose(i, 'yes'); $('nw-' + i).hidden = true; msg(i, ''); }); });
