@@ -288,14 +288,10 @@ figure.pic.zoom{position:fixed;inset:0;z-index:50;margin:0!important;background:
 
 .ncard .nwrite{margin:4px 0 8px}.ncard .nwrite textarea{margin-bottom:0}
 
-/* A decision answered: the card leaves with its answer on it, the next one comes in. Short, and off for reduced motion. */
-.nfocus{overflow:hidden;padding:2px;margin-left:-2px;margin-right:-2px}
-.ncard.nout{position:relative;animation:nout .42s var(--ease) forwards;pointer-events:none}
-.ncard.nout::after{content:attr(data-stamp);position:absolute;inset:0;display:grid;place-items:center;border-radius:inherit;font-size:28px;font-weight:700;color:#fff;background:color-mix(in srgb,var(--good) 88%,transparent);animation:nstamp .12s ease-out}
-.ncard.nout.on::after{background:color-mix(in srgb,var(--bad) 88%,transparent)}
-.nfocus.nin .ncard{animation:nin .32s var(--ease) both}.nfocus.nin .nstep{animation:nfade .32s ease both}
-@keyframes nout{0%{transform:none;opacity:1}60%{transform:none;opacity:1}100%{transform:translateX(-28%);opacity:0}}
-@keyframes nstamp{from{opacity:0}to{opacity:1}}
-@keyframes nin{from{transform:translateX(22%);opacity:0}to{transform:none;opacity:1}}
+/* A decision answered: the card fades out and the next one fades in with a small rise. Quiet, no colour; off for reduced motion. */
+.ncard.nout{animation:nout .16s ease-in forwards;pointer-events:none}
+.nfocus.nin .ncard{animation:nin .26s var(--ease) both}.nfocus.nin .nstep{animation:nfade .26s ease both}
+@keyframes nout{to{opacity:0;transform:translateY(-6px)}}
+@keyframes nin{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 @keyframes nfade{from{opacity:0}to{opacity:1}}
 @media(prefers-reduced-motion:reduce){.ncard.nout,.nfocus.nin .ncard,.nfocus.nin .nstep{animation:none}}

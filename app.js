@@ -931,10 +931,10 @@
     el.querySelectorAll('[data-ans]').forEach(function (b) { b.addEventListener('click', function () {
       var i = +b.getAttribute('data-i'), ans = b.getAttribute('data-ans'), ta = $('nt-' + i), v = ta ? ta.value.trim() : '';
       if (ans === 'no' && !v) { msg(i, 'Say why in the note, then press No again.'); if (ta) ta.focus(); return; }
-      // The answered card leaves to the side with its answer stamped on it; the next one then comes in from the other side.
+      // The answered card fades out; the next one fades in with a small rise, so it reads as a new card.
       var card = b.closest('.ncard'), calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       el.querySelectorAll('[data-i="' + i + '"]').forEach(function (x) { x.disabled = true; });
-      if (card && !calm) { card.setAttribute('data-stamp', ans === 'yes' ? 'Yes' : 'No'); card.classList.add('nout', ans === 'yes' ? 'oy' : 'on'); setTimeout(function () { send(i, ans, v); }, 420); }
+      if (card && !calm) { card.classList.add('nout'); setTimeout(function () { send(i, ans, v); }, 170); }
       else send(i, ans, v);
     }); });
     el.querySelectorAll('[data-write]').forEach(function (b) { b.addEventListener('click', function () { var i = +b.getAttribute('data-write'); chose(i, 'write'); $('nw-' + i).hidden = false; $('nw-' + i).removeAttribute('data-no'); $('nt-' + i).focus(); msg(i, ''); }); });
