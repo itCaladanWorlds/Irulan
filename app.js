@@ -239,6 +239,7 @@
     h += '<section class="card needs" id="needs"><div class="bar flush"><h2>Needs you</h2></div><p class="note">Reading Mentat…</p></section>';
     h += '<section class="card needs machines" id="machines"><div class="bar flush"><h2>Machines</h2></div><p class="note">Reading Mentat…</p></section>';
     h += '<h2>Where we are</h2><div id="steps"></div>';
+    h += '<section class="card needs" id="built" hidden></section>';
     setTimeout(looksHome, 0);
     if (cur) h += '<div class="card focus"><div class="k">Working on · ' + esc(stepNo(cur.gate)) + '</div><div class="t">' + esc(cur.step) + '</div><div>' + esc(site.goal || '') + '</div><div id="nowbar"></div>' +
       '<p class="note">Passes when you: ' + esc((cur.check || '').replace(/^./, function (c) { return c.toLowerCase(); })) + '.</p><p><a class="btn" href="#/step/' + encodeURIComponent(cur.gate) + '">See every task in this step</a></p></div>';
@@ -319,7 +320,7 @@
         var id = briefId(t), b = id && pathFor('tasks/alpha/' + id + '-'); if (!b || askKind(t).k !== 'ask') return null;
         return (decCache[b] = decCache[b] || rpc('irulan_page', { path: b })).then(function (p) { t.dec = (p && decisionOf(p.body)) || null; }).catch(function () {});
       })).then(drawNeeds, drawNeeds);
-      machines($('machines'), all);
+      machines($('machines'), all); built($('built'), all);
       var prog = {}, by_ = {}; all.forEach(function (t) { var g = t.fields && t.fields.gate; if (g) (by_[g] = by_[g] || []).push(t); });
       Object.keys(by_).forEach(function (g) { var ts = by_[g]; prog[g] = { done: ts.filter(function (t) { return t.status === 'done'; }).length, total: ts.length, started: ts.some(function (t) { return t.status === 'done' || t.status === 'doing' || t.status === 'waiting'; }) }; });
       if (gates.length && window.Diagrams) steps(prog);
@@ -982,10 +983,20 @@
       if (also.length) what += '<span class="s mold">Also marked here: ' + esc(also.join(', ')) + '</span>';
       return '<div class="mrow"><span class="mname"><b>' + w[1] + '</b><span class="s">' + esc(w[0]) + ' · ' + w[2] + '</span></span><span class="mwhat">' + what + '</span><span class="tagl ' + st[1] + '">' + st[0] + '</span></div>';
     }).join('');
-    // Shelved work in review or in its laptop checks holds no builder; say so, so free builders read as free for a reason.
-    var rev = (all || []).filter(function (t) { return t.status === 'doing' && !(t.fields || {}).workspace && /^A\d/.test(briefId(t)); }).map(briefId).sort(function (a, b) { return idNum(a) - idNum(b); });
-    el.innerHTML = '<div class="bar flush"><h2>Machines</h2></div><div class="mlist">' + rows + '</div>' +
-      (rev.length ? '<p class="note mrev">In review or in its checks, no builder needed: ' + esc(rev.join(', ')) + '. A builder is free when nothing new can start until one of these lands.</p>' : '');
+    el.innerHTML = '<div class="bar flush"><h2>Machines</h2></div><div class="mlist">' + rows + '</div>';
+  }
+  /* Built, not in yet: work that is finished by a builder and has let its machine go, but has not gone into the product.
+     It is no machine's business, so it has its own card, grouped by what each one still waits for, in plain words. */
+  function built(el, all) {
+    if (!el) return;
+    var ts = (all || []).filter(function (t) { return t.status === 'doing' && !(t.fields || {}).workspace && /^A\d/.test(briefId(t)); }).sort(function (a, b) { return idNum(briefId(a)) - idNum(briefId(b)); });
+    if (!ts.length) { el.hidden = true; return; }
+    var G = [['yes', 'Wait for a yes on what counts as done'], ['before', 'Wait for earlier work to go in first'], ['check', 'In review or in their checks']], by = { yes: [], before: [], check: [] };
+    ts.forEach(function (t) { var e = String((t.fields || {}).early || ''); by[/bar (not approved|proposed)|yes to/i.test(e) ? 'yes' : /not landed|stands on|shel(f|ves)|joined|round \d/i.test(e) ? 'before' : 'check'].push(t); });
+    el.hidden = false;
+    el.innerHTML = '<details class="builtd"><summary><b>Built, not in the product yet: ' + ts.length + '</b><span class="note">what each still waits for</span></summary>' +
+      '<p class="note">Finished by a builder and off its machine. Nothing here is lost or holding a machine.</p>' +
+      G.map(function (g) { var l = by[g[0]]; return l.length ? '<details class="parked"><summary>' + g[1] + ': ' + l.length + '</summary><div class="card rows mrows">' + l.map(function (t) { var id = briefId(t), b = pathFor('tasks/alpha/' + id + '-'); return '<a href="' + (b ? link(b) : '#/') + '"><i class="dot"></i><b>' + esc(id) + '</b><span class="s">' + esc((t.title || '').replace(new RegExp('^' + id + '\\s+'), '').replace(new RegExp('^' + id + '\\s+—\\s+'), '')) + '</span></a>'; }).join('') + '</div></details>' : ''; }).join('') + '</details>';
   }
 
   var refreshNow = null, lookCache = {};

@@ -301,3 +301,5 @@ figure.pic.zoom{position:fixed;inset:0;z-index:50;margin:0!important;background:
 
 /* A look's answer, the same shape as a decision */
 .lookans .nwrite textarea{height:44px}.lookans .nact{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.lookans .nact .btn{min-width:72px}.lookans .ndone{font-size:14px;color:var(--ink2)}.lookans #la-next{margin-top:10px}.lookans .refrow{margin-bottom:6px}
+
+.builtd>summary{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;cursor:pointer;min-height:32px;font-size:15px}.builtd>summary .note{margin:0}.builtd[open]>summary{margin-bottom:8px}#built{margin-top:14px}
