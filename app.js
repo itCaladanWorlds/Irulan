@@ -278,15 +278,29 @@
         var nq = norm(q.title), same = mine.concat(parked).filter(function (t) { var nt = norm(askText(t).replace(/^by hand:\s*/i, '')); return nt && nq && (nt.indexOf(nq) >= 0 || nq.indexOf(nt) >= 0); })[0];
         if (same) { if (!same.more) same.more = q.more; } else mine.push(q);
       });
-      if ($('todayline')) { var bld = all.filter(function (t) { return t.status === 'doing'; }).length; $('todayline').textContent = (mine.length ? (mine.length === 1 ? 'One thing waits for you' : mine.length + ' things wait for you') : 'Nothing is waiting on you right now') + (bld ? ', and ' + bld + ' ' + (bld === 1 ? 'task is' : 'tasks are') + ' being built.' : '.'); }
       mine.sort(function (x, y) { return KORD[askKind(x).k] - KORD[askKind(y).k] || idNum(briefId(x)) - idNum(briefId(y)); });
-      var isDone = function (t) { return askKind(t).k === 'ask' && !!answered()[answerKey(t)]; }, doneN = mine.filter(isDone).length, openN = mine.length - doneN;
-      $('needs').innerHTML = '<div class="bar flush"><h2>Needs you</h2><span class="big' + (openN ? ' on' : '') + '">' + openN + '</span><span class="sp"></span>' + more + '</div>' +
-        (mine.length ? '<div class="nlist2">' + mine.map(function (t, i) { return isDone(t) ? '' : needRow(t, i); }).join('') + '</div>' +
-            (doneN ? '<details class="parked"><summary>Answered by you, PLAN is picking ' + (doneN === 1 ? 'it' : 'them') + ' up: ' + doneN + '</summary><div class="nlist2">' + mine.map(function (t, i) { return isDone(t) ? needRow(t, i) : ''; }).join('') + '</div></details>' : '')
-          : '<p class="none">Nothing waits for you right now. BUILD asks in its tab when an approval is due.</p>') +
-        (parked.length ? '<details class="parked"><summary>Parked, can wait: ' + parked.length + ' (nothing to answer)</summary><div class="card rows mrows">' + parked.map(function (t) { var id = briefId(t), b = id && pathFor('tasks/alpha/' + id + '-'); return '<a href="' + (b ? link(b) : '#/') + '"><i class="dot"></i><b>' + esc(id) + '</b><span class="s">' + esc((t.title || '').replace(new RegExp('^' + id + '\\s+'), '').replace(new RegExp('^' + id + '\\s+—\\s+'), '')) + '</span></a>'; }).join('') + '</div></details>' : '');
-      needsInit($('needs'), mine, function () { var y = window.scrollY; route(); [300, 900, 1800].forEach(function (ms) { setTimeout(function () { window.scrollTo(0, y); }, ms); }); }); decisions(mine);
+      var isDone = function (t) { return askKind(t).k === 'ask' && !!answered()[answerKey(t)]; };
+      var parkedHtml = parked.length ? '<details class="parked"><summary>Parked, can wait: ' + parked.length + '</summary><div class="card rows mrows">' + parked.map(function (t) { var id = briefId(t), b = id && pathFor('tasks/alpha/' + id + '-'); return '<a href="' + (b ? link(b) : '#/') + '"><i class="dot"></i><b>' + esc(id) + '</b><span class="s">' + esc((t.title || '').replace(new RegExp('^' + id + '\\s+'), '').replace(new RegExp('^' + id + '\\s+—\\s+'), '')) + '</span></a>'; }).join('') + '</div></details>' : '';
+      // Decisions come one at a time, the rest as a short queue; what needs a machine is folded below, since it cannot be done from here.
+      function drawNeeds() {
+        if (!$('needs')) return;
+        var ix = mine.map(function (t, i) { return i; }), kindOf_ = function (i) { return askKind(mine[i]).k; };
+        var dec = ix.filter(function (i) { return kindOf_(i) === 'ask' && !isDone(mine[i]); }), done = ix.filter(function (i) { return isDone(mine[i]); });
+        var looks = ix.filter(function (i) { return kindOf_(i) === 'look'; }), mach = ix.filter(function (i) { return /^(approve|say|hands)$/.test(kindOf_(i)); });
+        var cur = dec.filter(function (i) { return answerKey(mine[i]) === needFocus; })[0]; if (cur === undefined) cur = dec[0];
+        var qOf = function (t) { return t.asked ? t.title : askText(t).replace(/^by hand:\s*/i, '').replace(SAY, ''); };
+        if ($('todayline')) { var bld = all.filter(function (t) { return t.status === 'doing'; }).length, n = dec.length + looks.length; $('todayline').textContent = (n ? (n === 1 ? 'One decision waits for you' : n + ' decisions wait for you') : 'No decision is waiting for you') + (bld ? ', and ' + bld + ' ' + (bld === 1 ? 'task is' : 'tasks are') + ' being built.' : '.'); }
+        $('needs').innerHTML = '<div class="bar flush"><h2>Needs you</h2><span class="big' + (dec.length ? ' on' : '') + '">' + dec.length + '</span><span class="note">to decide' + (mach.length ? ', ' + mach.length + ' at a machine' : '') + '</span><span class="sp"></span>' + more + '</div>' +
+          (cur !== undefined ? '<div class="nfocus"><div class="nstep">Decision ' + (dec.indexOf(cur) + 1) + ' of ' + dec.length + '</div>' + needRow(mine[cur], cur, false, dec.length < 2) + '</div>' : '<p class="none">No decision is waiting for you.</p>') +
+          (dec.length > 1 ? '<div class="nqueue"><div class="lab">Then</div>' + dec.filter(function (i) { return i !== cur; }).map(function (i) { return '<button type="button" class="nrow" data-focus="' + i + '"><span>' + esc(qOf(mine[i])) + '</span><i>›</i></button>'; }).join('') + '</div>' : '') +
+          (looks.length ? '<a class="nrow nlook" href="#/looks"><span>' + (looks.length === 1 ? 'One picture to look at' : looks.length + ' pictures to look at') + '</span><i>›</i></a>' : '') +
+          (mach.length ? '<details class="parked nmachs"><summary>At a machine: ' + mach.length + ' (not from your phone)</summary>' + mach.map(function (i) { return '<details class="nmach"><summary><span class="nk">' + KLAB[kindOf_(i)] + '</span><span>' + esc(qOf(mine[i])) + '</span></summary>' + needRow(mine[i], i, false, true) + '</details>'; }).join('') + '</details>' : '') +
+          (done.length ? '<details class="parked"><summary>Answered by you, PLAN is picking ' + (done.length === 1 ? 'it' : 'them') + ' up: ' + done.length + '</summary>' + done.map(function (i) { return needRow(mine[i], i, false, true); }).join('') + '</details>' : '');   // parked work is not shown here: it needs nothing from him and has its place under Steps
+        needsInit($('needs'), mine, drawNeeds); decisions(mine);
+        $('needs').querySelectorAll('[data-focus]').forEach(function (b) { b.addEventListener('click', function () { needFocus = answerKey(mine[+b.getAttribute('data-focus')]); drawNeeds(); var f = $('needs').querySelector('.nfocus'); if (f) f.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }); });
+        $('needs').querySelectorAll('[data-skip]').forEach(function (b) { b.addEventListener('click', function () { var at = dec.indexOf(+b.getAttribute('data-skip')); needFocus = answerKey(mine[dec[(at + 1) % dec.length]]); drawNeeds(); }); });
+      }
+      drawNeeds();
       machines($('machines'), all);
       var prog = {}, by_ = {}; all.forEach(function (t) { var g = t.fields && t.fields.gate; if (g) (by_[g] = by_[g] || []).push(t); });
       Object.keys(by_).forEach(function (g) { var ts = by_[g]; prog[g] = { done: ts.filter(function (t) { return t.status === 'done'; }).length, total: ts.length, started: ts.some(function (t) { return t.status === 'done' || t.status === 'doing' || t.status === 'waiting'; }) }; });
@@ -477,7 +491,7 @@
           else if (new RegExp('\\b' + id + '\\b').test(q.title)) list.push(q);
         });
         if (!list.length) { el.innerHTML = '<p class="fynone">' + (parked ? 'This task is parked: it can wait, and there is nothing to answer.' : 'Nothing here waits for you right now.') + '</p>'; return; }
-        el.innerHTML = '<div class="nlist2 intask">' + list.map(function (x, n) { return needRow(x, n, true); }).join('') + '</div>';
+        el.innerHTML = '<div class="intask">' + list.map(function (x, n) { return needRow(x, n, true); }).join('') + '</div>';
         needsInit(el, list, draw); decisions(list, p);
         // The brief's own four labelled lines are now shown in the box above: not twice.
         if (decisionOf(p.body)) [].slice.call(you.querySelectorAll('li, p')).forEach(function (n) { if (!n.closest('#fy-wait') && /^\s*(Now|What changes|What it means for you|PLAN recommends)\s*:/i.test(n.textContent)) n.hidden = true; });
@@ -742,7 +756,7 @@
   // A note that ends in: Type in BUILD: "the exact words" is something only his own words in that tab can allow
   // (a session's safety check trusts what he types there, never a file). The words are shown ready to copy.
   var SAY = /Type in (BUILD|PLAN):\s*["“]([^"”]{8,600})["”]/i;
-  var ASKED = 'docs/records/ASKED.md';
+  var ASKED = 'docs/records/ASKED.md', needFocus = null;
   function askedItems(body) {
     var open = /\n## Open\n([\s\S]*?)(\n## |$)/.exec(body || ''), out = [];
     if (!open) return out;
@@ -787,44 +801,60 @@
     hits.forEach(function (h, i) { if (!out[h.k]) out[h.k] = text.slice(h.end, i + 1 < hits.length ? hits[i + 1].at : text.length).replace(/\*\*/g, '').trim(); });
     return hits.length >= 2 ? out : null;
   }
-  function decHtml(d) { return '<dl>' + DLAB.map(function (x) { return d[x[0]] ? '<dt>' + x[1] + '</dt><dd>' + esc(d[x[0]]) + '</dd>' : ''; }).join('') + '</dl>'; }
+  function decHtml(d) { return '<dl>' + DLAB.slice(0, 3).map(function (x) { return d[x[0]] ? '<dt>' + x[1] + '</dt><dd>' + esc(d[x[0]]) + '</dd>' : ''; }).join('') + '</dl>'; }
   var decCache = {};
   function decisions(mine, here) {
+    function put(i, d) { var el = $('nd-' + i), l = $('nl-' + i), ad = $('na-' + i); if (!el) return; el.innerHTML = decHtml(d); if (l) l.hidden = true; if (ad && ad.hidden && d.advice) { ad.querySelector('b').textContent = d.advice.replace(/[.\s]+$/, ''); ad.hidden = false; } }
     mine.forEach(function (t, i) {
-      var id = briefId(t), b = id && pathFor('tasks/alpha/' + id + '-'), k = askKind(t).k, inl = decisionIn(t.more);
-      if (inl) { if ($('nd-' + i)) $('nd-' + i).innerHTML = decHtml(inl); return; }
-      if (here && decisionOf(here.body)) { if ($('nd-' + i)) $('nd-' + i).innerHTML = decHtml(decisionOf(here.body)); return; }
-      if (!b || k === 'look' || here) return;
-      (decCache[b] = decCache[b] || rpc('irulan_page', { path: b })).then(function (p) {
-        var el = $('nd-' + i), d = p && decisionOf(p.body); if (!el) return;
-        el.innerHTML = d ? decHtml(d)
-          : '<p class="s">PLAN has not written the plain summary for this one yet (now, what changes, what it means, its advice).</p>';
-      }).catch(function () {});
+      var id = briefId(t), b = id && pathFor('tasks/alpha/' + id + '-'), k = askKind(t).k;
+      if (decisionIn(t.more) || k === 'look') return;
+      if (here) { var dh = decisionOf(here.body); if (dh) put(i, dh); return; }
+      if (!b) return;
+      (decCache[b] = decCache[b] || rpc('irulan_page', { path: b })).then(function (p) { var d = p && decisionOf(p.body); if (d) put(i, d); }).catch(function () {});
     });
   }
-  function needRow(t, i, inTask) {
-    var id = briefId(t), b = id && pathFor('tasks/alpha/' + id + '-'), k = askKind(t), w = askText(t), act = '';
-    var head = '<span class="id">' + esc(id) + '</span><b>' + esc((t.title || '').replace(new RegExp('^' + id + '\\s+'), '')) + '</b>';
+  /* One card for everything that needs him, whatever it came from, always in the same order:
+     what kind and which task / the question / PLAN's advice / the gist in a few lines / More (the full text and the links) / the action.
+     A yes or no should take ten seconds; reading More is optional. */
+  function shortOf(t) {
+    var raw = String(t.more || '').replace(/\*\*/g, ''), four = decisionIn(raw);
+    var adv = four && four.advice ? four.advice : ((/PLAN recommends:?\s+([^.]{1,60})\./i.exec(raw) || [])[1] || '');
+    var pg = (/Page:\s*`([^`]+)`/.exec(raw) || [])[1] || '';
+    var clean = raw.replace(/PLAN recommends:?\s+[^.]{1,60}\.\s*/i, '').replace(/Page:\s*`[^`]+`\.?\s*/, '').replace(/\s*\((PLAN|BUILD|BUILD and PLAN|his choice)[^)]*\)\s*$/i, '').trim();
+    var sents; try { sents = clean.split(new RegExp('(?<=[.!?])\\s+(?=[A-Z"“(])')); } catch (e) { sents = [clean]; }
+    var lead = '', n = 0; while (n < sents.length && n < 2 && (lead + ' ' + sents[n]).length <= 240) lead += (lead ? ' ' : '') + sents[n++];
+    if (!lead && sents.length && sents[0]) { lead = sents[0].length > 240 ? sents[0].slice(0, 220).replace(/\s\S*$/, '') + '…' : sents[0]; n = sents[0].length > 240 ? 0 : 1; }
+    return { four: four, adv: adv.replace(/[.\s]+$/, ''), page: pg, lead: lead, rest: sents.slice(n).join(' ').trim() };
+  }
+  function needRow(t, i, inTask, last) {
+    var id = briefId(t), b = id && pathFor('tasks/alpha/' + id + '-'), k = askKind(t), s = shortOf(t), act = '';
+    var q = t.asked ? t.title : askText(t).replace(/^by hand:\s*/i, ''); if (k.k === 'say' && !t.asked) q = q.replace(SAY, '').replace(/\s+$/, '');
+    var name = t.asked ? '' : (t.title || '').replace(new RegExp('^' + id + '\\s+'), '').replace(new RegExp('^' + id + '\\s+—\\s+'), '');
     if (k.k === 'approve') {
       act = '<div class="ncmd"><code id="nc-' + i + '">cd ~/p4/eugenio-edit &amp;&amp; ~/Git/Ix/tools/station/p4/approve.sh ' + esc(k.shelf) + ' ' + esc(id) + '</code><button class="btn q" data-copy="nc-' + i + '">Copy</button></div>' +
-        '<span class="s">Run it in a plain Terminal on the Mac mini, with your Perforce password. If BUILD gave you one joined line for several, use that one.</span>';
+        '<span class="s">In a plain Terminal on the Mac mini, with your Perforce password.</span>';
     } else if (k.k === 'say') {
-      w = w.replace(SAY, '').replace(/\s+$/, '');
       act = '<div class="ncmd"><code id="nc-' + i + '">' + esc(k.words) + '</code><button class="btn q" data-copy="nc-' + i + '">Copy</button></div>' +
-        '<span class="s">If you agree, paste these words into the ' + esc(k.tab) + ' tab. A button here cannot do it: that tab only trusts what you type there yourself.</span>';
+        '<span class="s">If you agree, send these words to ' + esc(k.tab) + ' from the Claude app. A button here cannot: that tab only trusts what you type there.</span>';
     } else if (k.k === 'look') {
-      act = '<div class="nact"><a class="btn q" href="#/looks">Open Looks</a></div><span class="s">Look, then press Good or Needs work there.</span>';
+      act = '<div class="nact"><a class="btn" href="#/looks">Open Looks</a></div>';
     } else if (k.k === 'hands') {
       var wp = pathFor('docs/WAITING.md');
       act = '<div class="nact">' + (wp ? '<a class="btn q" href="' + link(wp) + '">The steps</a>' : '') + '</div><span class="s">Only you can do this, at the machine. Nothing to answer here.</span>';
     } else {
       var a = answered()[answerKey(t)];
-      act = a ? '<p class="ndone">You answered: <b>' + esc(a.ans) + '</b>' + (a.note ? ', “' + esc(a.note) + '”' : '') + '. PLAN picks it up. <button class="lnk" data-again="' + i + '">Change</button></p>'
-        : '<div class="nact"><button class="btn" data-ans="yes" data-i="' + i + '">Yes</button><button class="btn q" data-ans="no" data-i="' + i + '">No</button><button class="btn q" data-write="' + i + '">Write an answer</button></div>' +
+      act = a ? '<p class="ndone">You answered: <b>' + esc(a.ans) + '</b>' + (a.note ? ', “' + esc(a.note) + '”' : '') + '. <button class="lnk" data-again="' + i + '">Change</button></p>'
+        : '<div class="nact"><button class="btn" data-ans="yes" data-i="' + i + '">Yes</button><button class="btn q" data-ans="no" data-i="' + i + '">No</button><button class="btn q" data-write="' + i + '">Write</button>' + (!inTask && !last ? '<span class="sp"></span><button class="lnk" data-skip="' + i + '">Later ›</button>' : '') + '</div>' +
           '<div class="nwrite" id="nw-' + i + '" hidden><textarea id="nt-' + i + '" rows="3" placeholder="Your answer, or the reason for a no"></textarea><div class="nact"><button class="btn" data-send="' + i + '">Send</button><button class="btn q" data-cancel="' + i + '">Cancel</button></div></div>';
     }
-    return '<div class="nitem k-' + k.k + '"><div class="nh">' + (inTask ? '<span><b>' + esc(t.asked ? t.title : 'Waiting for you') + '</b></span>' : b ? '<a href="' + link(b) + '">' + head + '</a>' : '<span>' + head + '</span>') + '<span class="nk">' + KLAB[k.k] + '</span></div>' +
-      (w && !t.asked ? '<p class="nw">' + esc(w) + '</p>' : '') + '<div class="ndec" id="nd-' + i + '"></div>' + (t.more && !decisionIn(t.more) && k.k !== 'say' ? (t.more.length > 220 ? '<details class="nmore"><summary>' + esc(t.more.slice(0, 150).replace(/\s\S*$/, '')) + '… <u>more</u></summary><p>' + esc(t.more.replace(/\*\*/g, '')) + '</p></details>' : '<p class="nw">' + esc(t.more.replace(/\*\*/g, '')) + '</p>') : '') + act + '<p class="nmsg" id="nm-' + i + '" role="status"></p></div>';
+    var pp = s.page && pathFor(s.page), links = (b && !inTask ? '<a href="' + link(b) + '">Open the task ' + esc(id) + '</a>' : '') + (pp ? '<a href="' + link(pp) + '">Open the page</a>' : '');
+    return '<div class="ncard k-' + k.k + '"><div class="nctx"><span class="nk">' + KLAB[k.k] + '</span>' + (id && !inTask ? '<span class="nt"><b>' + esc(id) + '</b> ' + esc(name) + '</span>' : '') + '</div>' +
+      '<p class="nq">' + esc(q) + '</p>' +
+      '<p class="nadv" id="na-' + i + '"' + (s.adv ? '' : ' hidden') + '>PLAN recommends: <b>' + esc(s.adv) + '</b></p>' +
+      '<div class="ndec" id="nd-' + i + '">' + (s.four ? decHtml(s.four) : '') + '</div>' +
+      (!s.four && s.lead && !(k.k === 'say' && /^["“]/.test(s.lead)) ? '<p class="nlead" id="nl-' + i + '">' + esc(s.lead) + '</p>' : '') +
+      (s.rest || links ? '<details class="nmore"><summary>More</summary>' + (s.rest ? '<p>' + esc(s.rest) + '</p>' : '') + (links ? '<p class="nlinks">' + links + '</p>' : '') + '</details>' : '') +
+      act + '<p class="nmsg" id="nm-' + i + '" role="status"></p></div>';
   }
   function answerLine(t, ans, note, now) {
     var u = (state.user || '').split('@')[0], who = u ? u.charAt(0).toUpperCase() + u.slice(1) : 'Eugenio';
