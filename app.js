@@ -848,8 +848,8 @@
     } else {
       var a = answered()[answerKey(t)];
       act = a ? '<p class="ndone">You answered: <b>' + esc(a.ans) + '</b>' + (a.note ? ', “' + esc(a.note) + '”' : '') + '. <button class="lnk" data-again="' + i + '">Change</button></p>'
-        : '<div class="nact"><button class="btn" data-ans="yes" data-i="' + i + '">Yes</button><button class="btn q" data-ans="no" data-i="' + i + '">No</button><button class="btn q" data-write="' + i + '">Write</button>' + (!inTask && !last ? '<span class="sp"></span><button class="lnk" data-skip="' + i + '">Later ›</button>' : '') + '</div>' +
-          '<div class="nwrite" id="nw-' + i + '" hidden><textarea id="nt-' + i + '" rows="1" placeholder="Your answer, or the reason for a no"></textarea><div class="nact"><button class="btn" data-send="' + i + '">Send</button><button class="btn q" data-cancel="' + i + '">Cancel</button></div></div>';
+        : '<div class="nwrite" id="nw-' + i + '"><textarea id="nt-' + i + '" rows="1" placeholder="Add a note if you like (a no needs one)" aria-label="A note to go with your answer"></textarea></div>' +
+          '<div class="nact"><button class="btn" data-ans="yes" data-i="' + i + '">Yes</button><button class="btn q" data-ans="no" data-i="' + i + '">No</button>' + (!inTask && !last ? '<span class="sp"></span><button class="lnk" data-skip="' + i + '">Later ›</button>' : '') + '</div>';
     }
     var pp = s.page && pathFor(s.page), links = (b && !inTask ? '<a href="' + link(b) + '">Open the task ' + esc(id) + '</a>' : '') + (pp ? '<a href="' + link(pp) + '">Open the page</a>' : '');
     return '<div class="ncard k-' + k.k + '"><div class="nctx"><span class="nk">' + KLAB[k.k] + '</span>' + (id && !inTask ? '<span class="nt"><b>' + esc(id) + '</b> ' + esc(name) + '</span>' : '') + '</div>' +
@@ -924,7 +924,12 @@
       if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(function () { b.textContent = 'Copied'; setTimeout(function () { b.textContent = 'Copy'; }, 1500); }, function () { b.textContent = 'Select and copy'; });
       else b.textContent = 'Select and copy';
     }); });
-    el.querySelectorAll('[data-ans]').forEach(function (b) { b.addEventListener('click', function () { var i = +b.getAttribute('data-i'), ans = b.getAttribute('data-ans'); if (ans === 'no') { chose(i, 'no'); $('nw-' + i).hidden = false; $('nw-' + i).setAttribute('data-no', '1'); $('nt-' + i).focus(); msg(i, 'Say why, so PLAN knows what to change. Then Send.'); } else send(i, 'yes', ''); }); });
+    // Yes or No, each with the note beside it. Yes alone is one tap; a no says why.
+    el.querySelectorAll('[data-ans]').forEach(function (b) { b.addEventListener('click', function () {
+      var i = +b.getAttribute('data-i'), ans = b.getAttribute('data-ans'), ta = $('nt-' + i), v = ta ? ta.value.trim() : '';
+      if (ans === 'no' && !v) { msg(i, 'Say why in the note, then press No again.'); if (ta) ta.focus(); return; }
+      send(i, ans, v);
+    }); });
     el.querySelectorAll('[data-write]').forEach(function (b) { b.addEventListener('click', function () { var i = +b.getAttribute('data-write'); chose(i, 'write'); $('nw-' + i).hidden = false; $('nw-' + i).removeAttribute('data-no'); $('nt-' + i).focus(); msg(i, ''); }); });
     el.querySelectorAll('[data-cancel]').forEach(function (b) { b.addEventListener('click', function () { var i = +b.getAttribute('data-cancel'); chose(i, 'yes'); $('nw-' + i).hidden = true; msg(i, ''); }); });
     el.querySelectorAll('[data-send]').forEach(function (b) { b.addEventListener('click', function () { var i = +b.getAttribute('data-send'), v = $('nt-' + i).value.trim(), no = $('nw-' + i).hasAttribute('data-no'); if (!v) return msg(i, no ? 'Say why first.' : 'Write your answer first.'); send(i, no ? 'no' : 'answer', v); }); });

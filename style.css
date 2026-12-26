@@ -285,3 +285,5 @@ figure.pic.zoom{position:fixed;inset:0;z-index:50;margin:0!important;background:
 
 .nsend{margin:8px 2px 0;font-size:13px;color:var(--good)}.nsend:empty{display:none}.nsend.busy{color:var(--muted)}.nsend.bad{color:var(--bad);font-weight:600}
 .ncard .btn:active{transform:scale(.97)}
+
+.ncard .nwrite{margin:4px 0 8px}.ncard .nwrite textarea{margin-bottom:0}
