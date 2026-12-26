@@ -899,6 +899,7 @@
     function chose(i, which) {
       var y = el.querySelector('[data-ans="yes"][data-i="' + i + '"]'), n = el.querySelector('[data-ans="no"][data-i="' + i + '"]'), w = el.querySelector('[data-write="' + i + '"]');
       [[y, 'yes'], [n, 'no'], [w, 'write']].forEach(function (x) { if (x[0]) { x[0].classList.toggle('q', x[1] !== which); x[0].setAttribute('aria-pressed', x[1] === which && which !== 'yes' ? 'true' : 'false'); } });
+      var sd = el.querySelector('[data-send="' + i + '"]'); if (sd) sd.textContent = which === 'no' ? 'Send no' : 'Send answer';
     }
     // The answer box starts as one line and grows with what is typed.
     el.querySelectorAll('.nwrite textarea').forEach(function (ta) { ta.addEventListener('input', function () { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight + 2, Math.round(window.innerHeight * 0.4)) + 'px'; }); });
