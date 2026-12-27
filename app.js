@@ -339,6 +339,13 @@
             if (r && r.data && !r.data.some(function (x) { return x.status === 'waiting'; })) { clearInterval(lineTimer); lineTimer = null; try { localStorage.removeItem('irulan.lineRunning'); } catch (e) {} route(); }
           }, function () {});
         }, 60000);
+        // An answer marked here as given, older than three minutes, that neither the answers page nor the outbox holds was lost on
+        // its way (the old fault). It is sent again, once, with the time it was given.
+        if (!reconciled && remoteAt) { reconciled = true; var loc = answered(), ob = outbox(), add = [];
+          mine.forEach(function (t) { var k = answerKey(t), r = loc[k]; if (!r || r.resent || askKind(t).k !== 'ask' || Date.now() - r.at < 180000 || remoteAns[qKey(askText(t))] || ob.some(function (x) { return x.key === k; })) return;
+            add.push({ key: k, line: answerLine(t, r.ans, r.note, new Date(r.at)), at: r.at }); r.resent = 1; });
+          if (add.length) { try { localStorage.setItem('irulan.answered', JSON.stringify(loc)); } catch (e) {} outboxSet(ob.concat(add)); }
+          flushOutbox(); }
         needsRedraw = drawNeeds; needsInit($('needs'), mine, drawNeeds); decisions(mine); showSend();
         $('needs').querySelectorAll('[data-focus]').forEach(function (b) { b.addEventListener('click', function () { needFocus = answerKey(mine[+b.getAttribute('data-focus')]); drawNeeds(); var f = $('needs').querySelector('.nfocus'); if (f) f.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }); });
         $('needs').querySelectorAll('[data-skip]').forEach(function (b) { b.addEventListener('click', function () { var k = answerKey(mine[+b.getAttribute('data-skip')]); needLater = needLater.filter(function (x) { return x !== k; }).concat([k]); needFocus = null; drawNeeds(); }); });
@@ -874,7 +881,7 @@
   function answerKey(t) { return t.id + '|' + askText(t); }
   /* An answer counts on every device, not only on the one it was given on: the answers page, which the Mac mini republishes within
      a minute, is read as well as this browser's own note. A question is matched by its words as they were shown. */
-  var remoteAns = {}, reopened = {}, remoteAt = 0;
+  var remoteAns = {}, reopened = {}, remoteAt = 0, reconciled = false;
   function qKey(q) { return String(q || '').replace(/\s+/g, ' ').slice(0, 160).toLowerCase().replace(/[^a-z0-9]+/g, ''); }
   function loadAnswers() {
     if (Date.now() - remoteAt < 20000) return Promise.resolve();
@@ -993,6 +1000,26 @@
     });
   }
   var answerQueue = Promise.resolve(), sendState = { pending: 0, sent: 0, failed: '' }, needsRedraw = null;
+  /* The outbox. An answer is written here before anything is sent, and taken out only when the server has taken it. If the
+     phone closes the page or loses the network in between, the answer is still here and goes out the next time the page is
+     open. Before this (27 Dec 2026), an answer tapped just before the page closed was shown as given and never sent. */
+  function outbox() { try { return JSON.parse(localStorage.getItem('irulan.outbox') || '[]') || []; } catch (e) { return []; } }
+  function outboxSet(a) { try { localStorage.setItem('irulan.outbox', JSON.stringify(a)); } catch (e) {} }
+  var flushing = false;
+  function flushOutbox() {
+    if (flushing) return; var box = outbox(); sendState.pending = box.length; showSend(); if (!box.length) return;
+    flushing = true;
+    var it = box[0];
+    sendAnswer(it.line, 0).then(function () {
+      outboxSet(outbox().filter(function (x) { return x.line !== it.line; })); sendState.sent++; sendState.failed = ''; remoteAt = 0;
+      flushing = false; flushOutbox();
+    }, function (e) {
+      flushing = false; sendState.failed = 'Not sent yet (' + ((e && e.message) || 'no connection') + '). Your answer is kept and is tried again by itself.'; showSend();
+      setTimeout(flushOutbox, 30000);
+    });
+  }
+  window.addEventListener('online', flushOutbox);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) flushOutbox(); });
   function showSend() {
     var el = $('nsend'); if (!el) return;
     el.className = 'nsend' + (sendState.failed ? ' bad' : sendState.pending ? ' busy' : '');
@@ -1001,16 +1028,11 @@
   function needsInit(el, mine, after) {
     function msg(i, t) { var m = $('nm-' + i); if (m) m.textContent = t || ''; }
     function send(i, ans, note) {
-      // The tap counts at once: the card leaves and the next one comes. The sending goes on behind, one answer after the other,
-      // and only a failure brings the question back, with the reason.
+      // The tap counts at once: the card leaves and the next one comes. The answer goes into the outbox first and is sent from there.
       var t = mine[i], key = answerKey(t), line = answerLine(t, ans, note, new Date()); delete reopened[key];
       try { var a = answered(); a[key] = { ans: ans, note: String(note || '').slice(0, 200), at: Date.now() }; localStorage.setItem('irulan.answered', JSON.stringify(a)); } catch (e) {}
-      sendState.pending++; sendState.failed = '';
-      answerQueue = answerQueue.then(function () { return sendAnswer(line, 0); }).then(function () { sendState.pending--; sendState.sent++; showSend(); }, function (e) {
-        sendState.pending--; sendState.failed = 'One answer could not be sent (' + ((e && e.message) || 'no connection') + '). It is back in the list: answer it again.';
-        try { var a2 = answered(); delete a2[key]; localStorage.setItem('irulan.answered', JSON.stringify(a2)); } catch (x) {}
-        if ($('needs') && needsRedraw) needsRedraw(); showSend();
-      });
+      outboxSet(outbox().concat([{ key: key, line: line, at: Date.now() }]));
+      flushOutbox();
       if (after) after(); else if (refreshNow) refreshNow();
       showSend();
     }
