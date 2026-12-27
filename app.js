@@ -1000,14 +1000,14 @@
   }
 
   var refreshNow = null, lookCache = {};
-  var LOOKSTATE = { waiting: ['doing', 'Waiting for you'], good: ['yes', 'Good'], 'needs-work': ['no', 'Needs work'] };
+  var LOOKSTATE = { waiting: ['doing', 'Waiting for you'], good: ['yes', 'Good'], base: ['yes', 'New base, more to do'], 'needs-work': ['no', 'Needs work'] };
   function lookList() { return state.index.pages.filter(function (p) { return Looks.isLook(p.path); }); }
   // Cached per page version: a republished page has a new changed_at, so it is read again.
   function lookInfo(ip) {
     var key = ip.path + '@' + ip.changed_at;
     return lookCache[key] = lookCache[key] || rpc('irulan_page', { path: ip.path }).then(function (p) {
       if (!p) return null;
-      return { path: p.path, title: p.title, changed_at: p.changed_at, asks: Looks.asks(p.body), answer: Looks.answerOf(p.body), desc: Looks.fieldOf(p.body, 'description'),
+      return { path: p.path, title: p.title, changed_at: p.changed_at, asks: Looks.asks(p.body), answer: Looks.answerOf(p.body), state: Looks.stateOf(p.body), rec: Looks.recommendOf(p.body), desc: Looks.fieldOf(p.body, 'description'),
         img: Looks.firstImage(p.body, function (src) { return resolve(p.path, src); }), last: (Looks.answers(p.body).slice(-1)[0] || '').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1') };
     }).catch(function () { delete lookCache[key]; return null; });
   }
@@ -1029,7 +1029,7 @@
         return '<a class="card look" href="' + link(x.path) + '">' +
           (x.img ? '<figure class="pic thumb" data-ipath="' + esc(x.img) + '"><span class="ph">Loading picture…</span></figure>' : '<div class="thumb none">No picture on this page</div>') +
           '<div class="lt">' + esc(x.title) + '</div>' + (x.desc ? '<div class="note">' + esc(x.desc) + '</div>' : '') +
-          '<div class="lf">' + lookPill(x.answer) + '<span class="note">' + esc(when(x.changed_at)) + '</span></div>' +
+          '<div class="lf">' + lookPill(x.state || x.answer) + '<span class="note">' + esc(when(x.changed_at)) + '</span></div>' +
           (x.last ? '<div class="note la">' + esc(x.last) + '</div>' : '') + '</a>';
       };
       var read = all.filter(function (x) { return !x.asks; }), wait = all.filter(function (x) { return x.asks && x.answer === 'waiting'; }), done = all.filter(function (x) { return x.asks && x.answer !== 'waiting'; });
@@ -1041,7 +1041,7 @@
     });
   }
   function lookHint(p) {
-    return '<div class="lookhint">' + lookPill(Looks.answerOf(p.body)) + '<span class="note">Look at the pictures, then answer at the bottom.</span><button class="btn q" id="la-jump">Answer ↓</button></div>';
+    return '<div class="lookhint">' + lookPill(Looks.stateOf(p.body)) + '<span class="note">Look at the pictures, then answer at the bottom.</span><button class="btn q" id="la-jump">Answer ↓</button></div>';
   }
   /* Every picture on a look page gets a letter (A, B, C…), so that an answer can name the picture it means. A pair with a
      handle is one letter. Pressing a letter starts or extends the answer with "Picture A: ". */
@@ -1123,11 +1123,15 @@
   /* The answer to a look works like a decision in "Needs you": a one-line note that grows, and two buttons. Good alone is one tap,
      Good with a note is "good, but…", and Needs work says what is off. The tap shows at once; the saving goes on behind. */
   function lookPanel(p) {
-    var a = Looks.answerOf(p.body), last = Looks.answers(p.body).slice(-1)[0];
+    var a = Looks.stateOf(p.body), last = Looks.answers(p.body).slice(-1)[0], rec = Looks.recommendOf(p.body), jud = Looks.judgingOf(p.body);
+    jud = jud.charAt(0).toUpperCase() + jud.slice(1);
     return '<section class="card lookans" id="lookans"><div class="bar flush"><h2>Your answer</h2><span id="la-pill">' + lookPill(a) + '</span></div>' +
+      (jud ? '<p class="la-q">' + esc(jud.length > 220 ? jud.slice(0, 200).replace(/\s\S*$/, '') + '…' : jud) + '</p>' : '') +
+      (rec ? '<p class="nadv">PLAN recommends: <b>' + esc(rec) + '</b></p>' : '') +
       (last ? '<p class="note la">Latest: ' + esc(last) + '</p>' : '') +
-      '<div id="la-form"><div id="la-note" class="nwrite"><textarea id="la-text" rows="1" placeholder="Note (needed for needs work)" aria-label="A note to go with your answer"></textarea></div>' +
-      '<div class="nact"><button class="btn" id="la-good">Good</button><button class="btn q" id="la-bad">Needs work</button></div></div>' +
+      '<div id="la-form"><div id="la-note" class="nwrite"><textarea id="la-text" rows="1" placeholder="Note: what to change, or what is good" aria-label="A note to go with your answer"></textarea></div>' +
+      '<div class="nact la-three"><button class="btn" id="la-good">Good</button><button class="btn q" id="la-base">New base, more to do</button><button class="btn q" id="la-bad">Needs work</button></div>' +
+      '<p class="note la-key"><b>Good</b>: done. <b>New base</b>: build on this one, with the changes in your note. <b>Needs work</b>: not this one, go back.</p></div>' +
       '<div id="la-done" hidden></div><p class="note" id="la-msg" role="status"></p></section>';
   }
   function lookPanelInit(p) {
@@ -1137,7 +1141,7 @@
     function msg(t, kind) { var m = $('la-msg'); m.textContent = t || ''; m.className = 'note' + (kind === 'bad' ? ' err' : kind === 'good' ? ' okmsg' : ''); }
     function shown(done) { $('la-form').hidden = !!done; $('la-done').hidden = !done; }
     function send(verdict, note) {
-      var u = (state.user || '').split('@')[0], who = u ? u.charAt(0).toUpperCase() + u.slice(1) : 'Eugenio', label = verdict === 'good' ? 'Good' : 'Needs work';
+      var u = (state.user || '').split('@')[0], who = u ? u.charAt(0).toUpperCase() + u.slice(1) : 'Eugenio', label = verdict === 'good' ? 'Good' : verdict === 'base' ? Looks.BASE : 'Needs work';
       $('la-done').innerHTML = '<p class="ndone">You answered: <b>' + label + '</b>' + (note ? ', “' + esc(note) + '”' : '') + '. <button class="lnk" id="la-again">Change</button></p><p id="la-next"></p>';
       $('la-pill').innerHTML = lookPill(verdict); shown(true); msg('Saving your answer…');
       $('la-again').addEventListener('click', function () { shown(false); msg(''); ta.focus(); });
@@ -1145,7 +1149,7 @@
       // Built on the page as it is right now, so a changed answer does not collide with the one before it.
       rpc('irulan_page', { path: p.path }).then(function (fresh) { var f = fresh || p; return rpc('irulan_request', { kind: 'edit', path: p.path, base_changed_at: f.changed_at, body: Looks.withAnswer(f.body, verdict, note, who, new Date()) }); }).then(function () {
         msg('Your answer is sent.', 'good'); if (refreshNow) refreshNow();
-      }).catch(function (e) { shown(false); $('la-pill').innerHTML = lookPill(Looks.answerOf(p.body)); msg('Your answer could not be sent (' + ((e && e.message) || 'no connection') + '). Press the button again.', 'bad'); });
+      }).catch(function (e) { shown(false); $('la-pill').innerHTML = lookPill(Looks.stateOf(p.body)); msg('Your answer could not be sent (' + ((e && e.message) || 'no connection') + '). Press the button again.', 'bad'); });
       // What to look at next, so he need not go back to the list.
       Promise.all(lookList().filter(function (x) { return x.path !== p.path; }).map(lookInfo)).then(function (all) {
         var w = all.filter(function (x) { return x && x.asks && x.answer === 'waiting'; }), el = $('la-next'); if (!el) return;
@@ -1153,6 +1157,7 @@
       }).catch(function () {});
     }
     $('la-good').addEventListener('click', function () { send('good', ta.value.trim()); });
+    $('la-base').addEventListener('click', function () { var t = ta.value.trim(); if (!t) { msg('Say in the note what still has to change, then press it again.'); ta.focus(); return; } send('base', t); });
     $('la-bad').addEventListener('click', function () { var t = ta.value.trim(); if (!t) { msg('Say what is off in the note, then press Needs work again.'); ta.focus(); return; } send('needs-work', t); });
   }
   function looksHome() {

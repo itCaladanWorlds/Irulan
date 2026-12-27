@@ -303,3 +303,5 @@ figure.pic.zoom{position:fixed;inset:0;z-index:50;margin:0!important;background:
 .lookans .nwrite textarea{height:44px}.lookans .nact{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.lookans .nact .btn{min-width:72px}.lookans .ndone{font-size:14px;color:var(--ink2)}.lookans #la-next{margin-top:10px}.lookans .refrow{margin-bottom:6px}
 
 .builtd>summary{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;cursor:pointer;min-height:32px;font-size:15px}.builtd>summary .note{margin:0}.builtd[open]>summary{margin-bottom:8px}#built{margin-top:14px}
+
+.lookans .la-q{font-size:15px;line-height:1.45;font-weight:600;color:var(--ink)}.lookans .nadv{display:inline-block;align-self:flex-start;padding:4px 10px;border-radius:999px;font-size:13px;background:color-mix(in srgb,var(--good) 14%,transparent)}.lookans .la-three .btn{padding:0 14px;flex:1 1 auto}.lookans .la-key{font-size:12px;margin-top:8px}.lookans .la-key b{color:var(--ink2)}

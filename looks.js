@@ -57,8 +57,11 @@
 
   // The page text with one more answer in it. verdict: 'good' or 'needs-work'.
   function withAnswer(body, verdict, note, who, now) {
-    if (verdict !== 'good' && verdict !== 'needs-work') throw new Error('verdict must be good or needs-work');
-    var label = verdict === 'good' ? 'Good' : 'Needs work';
+    // 'base': he takes this draft as the new starting point and still wants changes. The page stays `answer: needs-work`,
+    // which is what the plan's tools know; the line says "New base" so that PLAN builds on this draft and not on the one before.
+    if (verdict !== 'good' && verdict !== 'needs-work' && verdict !== 'base') throw new Error('verdict must be good, base or needs-work');
+    var label = verdict === 'good' ? 'Good' : verdict === 'base' ? BASE : 'Needs work';
+    if (verdict === 'base') verdict = 'needs-work';
     var n = String(note || '').replace(/\s+/g, ' ').replace(/^[#>\-*\s]+/, '').trim().slice(0, 800);
     var line = '- ' + stamp(now) + ', ' + (String(who || 'Eugenio').replace(/[^\w .-]/g, '') || 'Eugenio') + ': ' + label + (n ? '. ' + n : '');
     var m = FRONT.exec(body), front, rest;
@@ -79,6 +82,23 @@
     return '---\n' + front.join('\n') + '\n---\n' + rest;
   }
 
-  root.Looks = { DIR: DIR, isLook: isLook, asks: asks, answerOf: answerOf, fieldOf: fieldOf, firstImage: firstImage, answers: answers, withAnswer: withAnswer, stamp: stamp };
+  var BASE = 'New base, more to do';
+  // What the page shows as its state: the front matter's answer, or 'base' when the newest answer took the draft as the new base.
+  function stateOf(body) {
+    var a = answerOf(body), last = answers(body).slice(-1)[0] || '';
+    return a === 'needs-work' && new RegExp(': ' + BASE + '(\\.|$)').test(last) ? 'base' : a;
+  }
+  // PLAN's advice on a look: front matter `recommends:`, or a line "**PLAN recommends:** ..." in the page.
+  function recommendOf(body) {
+    var f = fieldOf(body, 'recommends'); if (f) return f;
+    var m = /^[\s>*-]*\**PLAN recommends:?\**:?\s*(.+)$/mi.exec(String(body || '').replace(FRONT, ''));
+    return m ? m[1].replace(/\*\*/g, '').trim() : '';
+  }
+  function judgingOf(body) {
+    var m = /^[\s>*-]*\**What you are judging:?\**:?\s*(.+)$/mi.exec(String(body || '').replace(FRONT, ''));
+    return m ? m[1].replace(/\*\*/g, '').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').trim() : '';
+  }
+
+  root.Looks = { stateOf: stateOf, recommendOf: recommendOf, judgingOf: judgingOf, BASE: BASE, DIR: DIR, isLook: isLook, asks: asks, answerOf: answerOf, fieldOf: fieldOf, firstImage: firstImage, answers: answers, withAnswer: withAnswer, stamp: stamp };
   if (typeof module !== 'undefined' && module.exports) module.exports = root.Looks;
 })(typeof window !== 'undefined' ? window : globalThis);
