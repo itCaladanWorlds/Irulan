@@ -1068,7 +1068,7 @@
           return { t: t, g: bar && bar !== 'approved' ? 'yes' : guard ? 'pass' : 'auto' };
         }).catch(function () { return { t: t, g: 'check' }; });
       })).then(function (rs) {
-        var G = [['yes', 'Wait for your yes on what counts as done, and it is not in your list', 'PLAN has to ask you these.'], ['pass', 'Go in with your password, in an approval line', 'They change a guard, so approve.sh lands them. They come to you as a line when their checks are through.'], ['auto', 'Go in by themselves', 'Once their review and checks are through and the work under them is in.'], ['check', 'Could not be read', '']];
+        var G = [['yes', 'Wait for your yes on what counts as done, and it is not in your list', 'PLAN has to ask you these.'], ['pass', 'Done, and go in with your password', 'They change a guard, so approve.sh lands them. They come to you as an approval line when their checks are through.'], ['auto', 'Done and waiting their turn to go in', 'Built and tested, most of them reviewed. They go in one after another, each after the one it stands on, with no step of yours. The front of the line usually waits for an approval line.'], ['check', 'Could not be read', '']];
         var box = $('builtg'); if (!box) return;
         box.innerHTML = G.map(function (g) { var l = rs.filter(function (r) { return r.g === g[0]; }).map(function (r) { return r.t; }); return l.length ? '<details class="parked"' + (g[0] === 'yes' ? ' open' : '') + '><summary>' + g[1] + ': ' + l.length + '</summary>' + (g[2] ? '<p class="note">' + g[2] + '</p>' : '') + '<div class="card rows mrows">' + l.map(row).join('') + '</div></details>' : ''; }).join('');
       });
