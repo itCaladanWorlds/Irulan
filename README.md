@@ -19,6 +19,17 @@ Bundled libraries in `vendor/`: supabase-js 2.120.0 (MIT), marked 18.4.2 (MIT) a
 
 `diagrams.js` and `diagrams.css` draw the flow and bar charts that pages can contain. They are copied from the plan folder (`tools/studio/irulan/diagrams/`); change them there first.
 
+## When something is wrong: fix the cause, not the screen
+
+Eugenio's rule of 27 December 2026, for every person and every Claude session that touches this viewer or the data it shows:
+
+- **Never make a wrong thing disappear by hand.** No marking a task done in the database, no hiding an entry, no button whose only use is to dismiss something the data still says. If the page shows something stale, the page is usually right about its source and the source is behind.
+- **Find out why first.** Follow the value back: which table or page it is read from, who writes that, and what was supposed to trigger the write. Say what you found.
+- **Fix it there**, or hand it to whoever owns that place with the evidence, so it cannot happen again. A check or a wake-up beats a sentence in a rule file.
+- **Take the longer route once.** A slower fix that ends the problem is preferred to a quick one that has to be repeated.
+
+Example: on 27 December an approval line stayed on the page after its four changes had landed. The page read Mentat correctly; Mentat was behind because nothing tells BUILD that `approve.sh` has finished. The fix was a wake-up for BUILD, not a "dismiss" button, which was added and taken out again the same hour.
+
 ## Looks
 
 The Looks tab (and the Looks tab in the phone bar) lists pages under `docs/looks/`: pictures that need Eugenio's eye. A look is an ordinary plan page with its pictures beside it (`img/name.jpg`) and this front matter:
