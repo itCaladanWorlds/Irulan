@@ -302,7 +302,14 @@
         var qOf = function (t) { return t.asked ? t.title : askText(t).replace(/^by hand:\s*/i, '').replace(SAY, ''); };
         if ($('todayline')) { var bld = all.filter(function (t) { return t.status === 'doing'; }).length, n = dec.length + looks.length; $('todayline').textContent = (n ? (n === 1 ? 'One decision waits for you' : n + ' decisions wait for you') : 'No decision is waiting for you') + (bld ? ', and ' + bld + ' ' + (bld === 1 ? 'task is' : 'tasks are') + ' being built.' : '.'); }
         $('needs').innerHTML = '<div class="bar flush"><h2>Needs you</h2><span class="big' + (dec.length ? ' on' : '') + '">' + dec.length + '</span><span class="note">to decide' + (mach.length ? ', ' + mach.length + ' at a machine' : '') + (raw.length ? ', ' + raw.length + ' not ready' : '') + '</span><span class="sp"></span>' + more + '</div>' +
-          '<p class="nsend" id="nsend" role="status"></p>' + (cur !== undefined ? '<div class="nfocus"><div class="nstep">Decision ' + (dec.indexOf(cur) + 1) + ' of ' + dec.length + '</div>' + needRow(mine[cur], cur, false, dec.length < 2) + '</div>' : '<p class="none">No decision is waiting for you.</p>') +
+          '<p class="nsend" id="nsend" role="status"></p>' +
+          (function () {
+            var ap = ix.filter(function (i) { return kindOf_(i) === 'approve'; }); if (!ap.length) return '';
+            var line = approveLine || 'cd ~/p4/eugenio-edit && ~/Git/Ix/tools/station/p4/approve.sh ' + ap.map(function (i) { return askKind(mine[i]).shelf + ' ' + briefId(mine[i]); }).join(' ');
+            return '<div class="nline"><b>An approval line is ready: ' + ap.length + ' finished ' + (ap.length === 1 ? 'change waits' : 'changes wait') + ' for your password</b><span class="s">' + esc(ap.map(function (i) { return briefId(mine[i]); }).join(', ')) + '. Work built on top of them cannot go in before they do.</span>' +
+              '<div class="ncmd"><code id="nc-line">' + esc(line) + '</code><button class="btn q" data-copy="nc-line">Copy</button></div><span class="s">In a plain Terminal on the Mac mini. Write "landing now" in BUILD first.</span></div>';
+          })() +
+          (cur !== undefined ? '<div class="nfocus"><div class="nstep">Decision ' + (dec.indexOf(cur) + 1) + ' of ' + dec.length + '</div>' + needRow(mine[cur], cur, false, dec.length < 2) + '</div>' : '<p class="none">No decision is waiting for you.</p>') +
           (dec.length > 1 ? '<div class="nqueue"><div class="lab">Then</div>' + dec.filter(function (i) { return i !== cur; }).map(function (i) { return '<button type="button" class="nrow" data-focus="' + i + '"><span>' + esc(qOf(mine[i])) + '</span><i>›</i></button>'; }).join('') + '</div>' : '') +
           (looks.length ? '<a class="nrow nlook" href="#/looks"><span>' + (looks.length === 1 ? 'One picture to look at' : looks.length + ' pictures to look at') + '</span><i>›</i></a>' : '') +
           (mach.length ? '<details class="parked nmachs"><summary>At a machine: ' + mach.length + ' (not from your phone)</summary>' + mach.map(function (i) { return '<details class="nmach"><summary><span class="nk">' + KLAB[kindOf_(i)] + '</span><span>' + esc(qOf(mine[i])) + '</span></summary>' + needRow(mine[i], i, false, true) + '</details>'; }).join('') + '</details>' : '') +
@@ -315,11 +322,35 @@
         $('needs').querySelectorAll('[data-focus]').forEach(function (b) { b.addEventListener('click', function () { needFocus = answerKey(mine[+b.getAttribute('data-focus')]); drawNeeds(); var f = $('needs').querySelector('.nfocus'); if (f) f.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }); });
         $('needs').querySelectorAll('[data-skip]').forEach(function (b) { b.addEventListener('click', function () { var at = dec.indexOf(+b.getAttribute('data-skip')); needFocus = answerKey(mine[dec[(at + 1) % dec.length]]); drawNeeds(); }); });
       }
-      // A task's plain lines live in its brief: read them first, so that a card is complete when it appears, or is set aside as not ready.
-      Promise.all(mine.map(function (t) {
-        var id = briefId(t), b = id && pathFor('tasks/alpha/' + id + '-'); if (!b || askKind(t).k !== 'ask') return null;
-        return (decCache[b] = decCache[b] || rpc('irulan_page', { path: b })).then(function (p) { t.dec = (p && decisionOf(p.body)) || null; }).catch(function () {});
-      })).then(drawNeeds, drawNeeds);
+      /* Two guards against finished work piling up unseen (Eugenio, 27 December 2026):
+         1. A task that is built and whose page still says its bar is only proposed, with no question open for it, is put in front
+            of him by the page itself. Nobody has to remember to ask.
+         2. A ready approval line is shown at the top, with the line to copy, not folded away. */
+      var builtTs = all.filter(function (t) { return t.status === 'doing' && !(t.fields || {}).workspace && /^A\d/.test(briefId(t)); });
+      var approvals = rpc('irulan_page', { path: 'docs/records/APPROVALS.md' }).then(function (p) {
+        var day = ((p && p.body) || '').split(/\n## /)[1] || '', m = /`(cd ~\/p4\/eugenio-edit && [^`]*approve\.sh[^`]*)`/.exec(day);
+        approveLine = m ? m[1] : '';
+      }).catch(function () {});
+      Promise.all(builtTs.map(function (t) {
+        var b = pathFor('tasks/alpha/' + briefId(t) + '-'); if (!b) return null;
+        return (decCache[b] = decCache[b] || rpc('irulan_page', { path: b })).then(function (p) {
+          var body = (p && p.body) || '', fm = (/^---\n([\s\S]*?)\n---/.exec(body) || ['', ''])[1], bar = (/^bar:[ \t]*(\S+)/m.exec(fm) || [])[1] || '';
+          return bar && bar !== 'approved' ? { t: t, dec: decisionOf(body) } : null;
+        }).catch(function () { return null; });
+      })).then(function (rs) {
+        rs.forEach(function (r) {
+          if (!r) return; var id = briefId(r.t);
+          if (mine.some(function (x) { return briefId(x) === id; })) return;
+          mine.push({ id: r.t.id, title: r.t.title, status: 'waiting', fields: r.t.fields, dec: r.dec, more: '', waiting_on: 'Eugenio: ' + id + ' is built. May it go in, with what counts as done as its page says?' });
+        });
+        mine.sort(function (x, y) { return KORD[askKind(x).k] - KORD[askKind(y).k] || idNum(briefId(x)) - idNum(briefId(y)); });
+      }).catch(function () {}).then(function () {
+        // A task's plain lines live in its brief: read them first, so that a card is complete when it appears, or is set aside as not ready.
+        return Promise.all(mine.map(function (t) {
+          var id = briefId(t), b = id && pathFor('tasks/alpha/' + id + '-'); if (!b || askKind(t).k !== 'ask' || t.dec) return null;
+          return (decCache[b] = decCache[b] || rpc('irulan_page', { path: b })).then(function (p) { t.dec = (p && decisionOf(p.body)) || null; }).catch(function () {});
+        }).concat([approvals]));
+      }).then(drawNeeds, drawNeeds);
       machines($('machines'), all); built($('built'), all);
       var prog = {}, by_ = {}; all.forEach(function (t) { var g = t.fields && t.fields.gate; if (g) (by_[g] = by_[g] || []).push(t); });
       Object.keys(by_).forEach(function (g) { var ts = by_[g]; prog[g] = { done: ts.filter(function (t) { return t.status === 'done'; }).length, total: ts.length, started: ts.some(function (t) { return t.status === 'done' || t.status === 'doing' || t.status === 'waiting'; }) }; });
@@ -791,7 +822,7 @@
   // A note that ends in: Type in BUILD: "the exact words" is something only his own words in that tab can allow
   // (a session's safety check trusts what he types there, never a file). The words are shown ready to copy.
   var SAY = /Type in (BUILD|PLAN):\s*["“]([^"”]{8,600})["”]/i;
-  var ASKED = 'docs/records/ASKED.md', needFocus = null, needShown = null;
+  var ASKED = 'docs/records/ASKED.md', needFocus = null, needShown = null, approveLine = '';
   function askedItems(body) {
     var open = /\n## Open\n([\s\S]*?)(\n## |$)/.exec(body || ''), out = [];
     if (!open) return out;

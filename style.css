@@ -311,3 +311,6 @@ figure.pic.zoom{position:fixed;inset:0;z-index:50;margin:0!important;background:
 
 /* The look's answer is the same card as a decision */
 .ncard.lookans{margin:18px 0 0;gap:0;display:block;border-color:color-mix(in srgb,var(--warn) 55%,var(--line-strong))}.ncard.lookans p{margin:0 0 8px}.ncard.lookans .nq{margin:0 0 8px}.ncard.lookans .refrow{margin:4px 0 6px}.ncard.lookans .nadv{margin-bottom:10px}.ncard.lookans .la-key{margin:8px 0 0}.ncard.lookans .nctx{justify-content:space-between}
+
+/* A ready approval line: the one thing that unblocks landing, shown at the top */
+.nline{margin-top:10px;padding:12px 14px;border-radius:var(--r-lg);border:1px solid var(--accent);background:var(--accent-soft)}.nline b{display:block;font-size:15px}.nline .s{display:block;font-size:12px;color:var(--ink2);margin-top:4px}.nline .ncmd{margin-top:8px}
