@@ -312,9 +312,12 @@
             var run = null; try { run = JSON.parse(localStorage.getItem('irulan.lineRunning') || 'null'); } catch (e) {}
             if (run && run.key !== pairs(own)) { run = null; try { localStorage.removeItem('irulan.lineRunning'); } catch (e) {} }
             lineWatch = ap.map(function (i) { return mine[i].id; }); lineKey = pairs(own);
-            if (run) return '<div class="nline run"><b>Approval line running</b><span class="s">' + esc(ap.map(function (i) { return briefId(mine[i]); }).join(', ')) + ', since ' + esc(new Date(run.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })) + '. This goes away when they have landed. <button class="lnk" id="nline-undo">Not running</button></span></div>';
+            // "They have landed": he saw it in the Terminal before BUILD has recorded it. The line is put away for exactly these changes.
+            var gone = ''; try { gone = localStorage.getItem('irulan.lineDone') || ''; } catch (e) {}
+            if (gone === lineKey) return '<p class="note nlgone">The approval line for ' + esc(ap.map(function (i) { return briefId(mine[i]); }).join(', ')) + ' is put away as landed. BUILD has not recorded it yet. <button class="lnk" id="nline-back">Show it again</button></p>';
+            if (run) return '<div class="nline run"><b>Approval line running</b><span class="s">' + esc(ap.map(function (i) { return briefId(mine[i]); }).join(', ')) + ', since ' + esc(new Date(run.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })) + '. This goes away when BUILD has recorded the landing.</span><div class="nact"><button class="btn q" id="nline-done">They have landed</button><button class="lnk" id="nline-undo">Not running</button></div></div>';
             return '<div class="nline"><b>An approval line is ready: ' + ap.length + ' finished ' + (ap.length === 1 ? 'change waits' : 'changes wait') + ' for your password</b><span class="s">' + esc(ap.map(function (i) { return briefId(mine[i]); }).join(', ')) + '. Work built on top of them cannot go in before they do.</span>' +
-              '<div class="ncmd"><code id="nc-line">' + esc(line) + '</code><button class="btn q" data-copy="nc-line">Copy</button></div><div class="nact"><button class="btn q" id="nline-run">I am running it</button><span class="s">In a plain Terminal on the Mac mini. Write "landing now" in BUILD first.</span></div></div>';
+              '<div class="ncmd"><code id="nc-line">' + esc(line) + '</code><button class="btn q" data-copy="nc-line">Copy</button></div><div class="nact"><button class="btn q" id="nline-run">I am running it</button><button class="btn q" id="nline-done">They have landed</button><span class="s">In a plain Terminal on the Mac mini. Write "landing now" in BUILD first.</span></div></div>';
           })() +
           (cur !== undefined ? '<div class="nfocus"><div class="nstep">Decision ' + (dec.indexOf(cur) + 1) + ' of ' + dec.length + '</div>' + needRow(mine[cur], cur, false, dec.length < 2) + '</div>' : '<p class="none">No decision is waiting for you.</p>') +
           (dec.length > 1 ? '<div class="nqueue"><div class="lab">Then</div>' + dec.filter(function (i) { return i !== cur; }).map(function (i) { return '<button type="button" class="nrow" data-focus="' + i + '"><span>' + esc(qOf(mine[i])) + '</span><i>›</i></button>'; }).join('') + '</div>' : '') +
@@ -325,6 +328,9 @@
         var shownKey = cur !== undefined ? answerKey(mine[cur]) : '', fc = $('needs').querySelector('.nfocus');
         if (fc && needShown !== null && shownKey !== needShown) fc.classList.add('nin');
         needShown = shownKey;
+        var ld = $('nline-done'), lb = $('nline-back');
+        if (ld) ld.addEventListener('click', function () { try { localStorage.setItem('irulan.lineDone', lineKey); localStorage.removeItem('irulan.lineRunning'); } catch (e) {} drawNeeds(); });
+        if (lb) lb.addEventListener('click', function () { try { localStorage.removeItem('irulan.lineDone'); } catch (e) {} drawNeeds(); });
         var lr = $('nline-run'), lu = $('nline-undo');
         if (lr) lr.addEventListener('click', function () { try { localStorage.setItem('irulan.lineRunning', JSON.stringify({ key: lineKey, at: Date.now() })); } catch (e) {} drawNeeds(); });
         if (lu) lu.addEventListener('click', function () { try { localStorage.removeItem('irulan.lineRunning'); } catch (e) {} drawNeeds(); });
