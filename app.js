@@ -305,7 +305,9 @@
           '<p class="nsend" id="nsend" role="status"></p>' +
           (function () {
             var ap = ix.filter(function (i) { return kindOf_(i) === 'approve'; }); if (!ap.length) return '';
-            var line = approveLine || 'cd ~/p4/eugenio-edit && ~/Git/Ix/tools/station/p4/approve.sh ' + ap.map(function (i) { return askKind(mine[i]).shelf + ' ' + briefId(mine[i]); }).join(' ');
+            var own = 'cd ~/p4/eugenio-edit && ~/Git/Ix/tools/station/p4/approve.sh ' + ap.map(function (i) { return askKind(mine[i]).shelf + ' ' + briefId(mine[i]); }).join(' ');
+            // PLAN's own line for today is used only if it names exactly the changes that wait now; otherwise the line is put together from them.
+            var pairs = function (l) { return (l.split('approve.sh')[1] || '').trim().split(/\s+/).sort().join(' '); }, line = approveLine && pairs(approveLine) === pairs(own) ? approveLine : own;
             return '<div class="nline"><b>An approval line is ready: ' + ap.length + ' finished ' + (ap.length === 1 ? 'change waits' : 'changes wait') + ' for your password</b><span class="s">' + esc(ap.map(function (i) { return briefId(mine[i]); }).join(', ')) + '. Work built on top of them cannot go in before they do.</span>' +
               '<div class="ncmd"><code id="nc-line">' + esc(line) + '</code><button class="btn q" data-copy="nc-line">Copy</button></div><span class="s">In a plain Terminal on the Mac mini. Write "landing now" in BUILD first.</span></div>';
           })() +
