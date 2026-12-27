@@ -297,6 +297,9 @@
         var ix = mine.map(function (t, i) { return i; }), kindOf_ = function (i) { return askKind(mine[i]).k; };
         var ready = function (t) { return !!(decisionIn(String(t.more || '').replace(/\*\*/g, '')) || t.dec); };
         var open_ = ix.filter(function (i) { return kindOf_(i) === 'ask' && !isDone(mine[i]); }), dec = open_.filter(function (i) { return ready(mine[i]); }), raw = open_.filter(function (i) { return !ready(mine[i]); }), done = ix.filter(function (i) { return isDone(mine[i]); });
+        // "Later" sends a decision to the end of the line; it comes back after everything else has had its turn.
+        var laterAt = function (i) { return needLater.indexOf(answerKey(mine[i])); };
+        dec = dec.filter(function (i) { return laterAt(i) < 0; }).concat(dec.filter(function (i) { return laterAt(i) >= 0; }).sort(function (a, b) { return laterAt(a) - laterAt(b); }));
         var looks = ix.filter(function (i) { return kindOf_(i) === 'look'; }), mach = ix.filter(function (i) { return /^(approve|say|hands)$/.test(kindOf_(i)); });
         var cur = dec.filter(function (i) { return answerKey(mine[i]) === needFocus; })[0]; if (cur === undefined) cur = dec[0];
         var qOf = function (t) { return t.asked ? t.title : askText(t).replace(/^by hand:\s*/i, '').replace(SAY, ''); };
@@ -338,7 +341,7 @@
         }, 60000);
         needsRedraw = drawNeeds; needsInit($('needs'), mine, drawNeeds); decisions(mine); showSend();
         $('needs').querySelectorAll('[data-focus]').forEach(function (b) { b.addEventListener('click', function () { needFocus = answerKey(mine[+b.getAttribute('data-focus')]); drawNeeds(); var f = $('needs').querySelector('.nfocus'); if (f) f.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }); });
-        $('needs').querySelectorAll('[data-skip]').forEach(function (b) { b.addEventListener('click', function () { var at = dec.indexOf(+b.getAttribute('data-skip')); needFocus = answerKey(mine[dec[(at + 1) % dec.length]]); drawNeeds(); }); });
+        $('needs').querySelectorAll('[data-skip]').forEach(function (b) { b.addEventListener('click', function () { var k = answerKey(mine[+b.getAttribute('data-skip')]); needLater = needLater.filter(function (x) { return x !== k; }).concat([k]); needFocus = null; drawNeeds(); }); });
       }
       /* Two guards against finished work piling up unseen (Eugenio, 27 December 2026):
          1. A task that is built and whose page still says its bar is only proposed, with no question open for it, is put in front
@@ -840,7 +843,7 @@
   // A note that ends in: Type in BUILD: "the exact words" is something only his own words in that tab can allow
   // (a session's safety check trusts what he types there, never a file). The words are shown ready to copy.
   var SAY = /Type in (BUILD|PLAN):\s*["“]([^"”]{8,600})["”]/i;
-  var ASKED = 'docs/records/ASKED.md', needFocus = null, needShown = null, approveLine = '', lineWatch = [], lineKey = '', lineTimer = null;
+  var ASKED = 'docs/records/ASKED.md', needFocus = null, needLater = [], needShown = null, approveLine = '', lineWatch = [], lineKey = '', lineTimer = null;
   function askedItems(body) {
     var open = /\n## Open\n([\s\S]*?)(\n## |$)/.exec(body || ''), out = [];
     if (!open) return out;
