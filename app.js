@@ -1130,8 +1130,8 @@
       (rec ? '<p class="nadv">PLAN recommends: <b>' + esc(rec) + '</b></p>' : '') +
       (last ? '<p class="note la">Latest: ' + esc(last) + '</p>' : '') +
       '<div id="la-form"><div id="la-note" class="nwrite"><textarea id="la-text" rows="1" placeholder="Note: what to change, or what is good" aria-label="A note to go with your answer"></textarea></div>' +
-      '<div class="nact la-three"><button class="btn" id="la-good">Good</button><button class="btn q" id="la-base">New base, more to do</button><button class="btn q" id="la-bad">Needs work</button></div>' +
-      '<p class="note la-key"><b>Good</b>: done. <b>New base</b>: build on this one, with the changes in your note. <b>Needs work</b>: not this one, go back.</p></div>' +
+      '<div class="nact la-three"><button class="btn" id="la-good">Good</button><button class="btn q" id="la-base">New base</button><button class="btn q" id="la-bad">Needs work</button></div>' +
+      '<p class="note la-key"><b>Good</b>: done. <b>New base</b>: build on this one, more to do as your note says. <b>Needs work</b>: not this one, go back.</p></div>' +
       '<div id="la-done" hidden></div><p class="note" id="la-msg" role="status"></p></section>';
   }
   function lookPanelInit(p) {
