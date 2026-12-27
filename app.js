@@ -289,7 +289,7 @@
         return true;
       });
       mine.sort(function (x, y) { return KORD[askKind(x).k] - KORD[askKind(y).k] || idNum(briefId(x)) - idNum(briefId(y)); });
-      var isDone = function (t) { return askKind(t).k === 'ask' && !!answered()[answerKey(t)]; };
+      var isDone = function (t) { return askKind(t).k === 'ask' && !!ansOf(t); };
       var parkedHtml = parked.length ? '<details class="parked"><summary>Parked, can wait: ' + parked.length + '</summary><div class="card rows mrows">' + parked.map(function (t) { var id = briefId(t), b = id && pathFor('tasks/alpha/' + id + '-'); return '<a href="' + (b ? link(b) : '#/') + '"><i class="dot"></i><b>' + esc(id) + '</b><span class="s">' + esc((t.title || '').replace(new RegExp('^' + id + '\\s+'), '').replace(new RegExp('^' + id + '\\s+—\\s+'), '')) + '</span></a>'; }).join('') + '</div></details>' : '';
       // Decisions come one at a time, the rest as a short queue; what needs a machine is folded below, since it cannot be done from here.
       function drawNeeds() {
@@ -370,7 +370,7 @@
         return Promise.all(mine.map(function (t) {
           var id = briefId(t), b = id && pathFor('tasks/alpha/' + id + '-'); if (!b || askKind(t).k !== 'ask' || t.dec) return null;
           return (decCache[b] = decCache[b] || rpc('irulan_page', { path: b })).then(function (p) { t.dec = (p && decisionOf(p.body)) || null; }).catch(function () {});
-        }).concat([approvals]));
+        }).concat([approvals, loadAnswers()]));
       }).then(drawNeeds, drawNeeds);
       machines($('machines'), all); built($('built'), all);
       var prog = {}, by_ = {}; all.forEach(function (t) { var g = t.fields && t.fields.gate; if (g) (by_[g] = by_[g] || []).push(t); });
@@ -404,7 +404,7 @@
     if (!/^Eugenio:/i.test(w)) return 'held';
     var k = askKind(t).k;
     if (k === 'approve' || k === 'say' || k === 'hands') return 'machine';
-    if (k === 'ask' && answered()[answerKey(t)]) return 'answered';
+    if (k === 'ask' && ansOf(t)) return 'answered';
     return 'waiting';
   }
   function needsHim(t) { var k = t.status === 'waiting' ? waitOf(t) : ''; return k === 'waiting' || k === 'machine'; }
@@ -449,7 +449,8 @@
 
     Promise.all([
       sb.schema('work').from('items').select('id,title,status,waiting_on,finished_on,fields').is('archived_at', null).eq('kind', 'task').limit(1000),
-      sb.schema('work').from('deps').select('from_id,to_id').limit(5000)
+      sb.schema('work').from('deps').select('from_id,to_id').limit(5000),
+      loadAnswers()
     ]).then(function (rs) {
       if (!$('stepnote')) return;
       var ir = rs[0], dr = rs[1];
@@ -562,7 +563,8 @@
     function draw() {
       Promise.all([
         sb.schema('work').from('items').select('id,title,status,waiting_on,fields').is('archived_at', null).eq('fields->>plan_id', id).limit(1),
-        rpc('irulan_page', { path: ASKED }).catch(function () { return null; })
+        rpc('irulan_page', { path: ASKED }).catch(function () { return null; }),
+        loadAnswers()
       ]).then(function (rs) { last = rs; paint(rs); });
     }
     var last = null;
@@ -870,6 +872,23 @@
   }
   function answered() { try { return JSON.parse(localStorage.getItem('irulan.answered') || '{}'); } catch (e) { return {}; } }
   function answerKey(t) { return t.id + '|' + askText(t); }
+  /* An answer counts on every device, not only on the one it was given on: the answers page, which the Mac mini republishes within
+     a minute, is read as well as this browser's own note. A question is matched by its words as they were shown. */
+  var remoteAns = {}, reopened = {}, remoteAt = 0;
+  function qKey(q) { return String(q || '').replace(/\s+/g, ' ').slice(0, 160).toLowerCase().replace(/[^a-z0-9]+/g, ''); }
+  function loadAnswers() {
+    if (Date.now() - remoteAt < 20000) return Promise.resolve();
+    return rpc('irulan_page', { path: 'docs/records/ANSWERS.md' }).then(function (p) {
+      var out = {};
+      ((p && p.body) || '').split('\n').forEach(function (l) {
+        var at = l.lastIndexOf(' (asked: '); if (l.indexOf('- ') !== 0 || at < 0 || !/\)\s*$/.test(l)) return;
+        var m = /^- \S+ \S+ UTC, [^:]+: .+?: (yes|no)(?:\. (.*))?$/.exec(l.slice(0, at)); if (!m) return;
+        out[qKey(l.slice(at + 9).replace(/\)\s*$/, ''))] = { ans: m[1], note: (m[2] || '').slice(0, 200) };
+      });
+      remoteAns = out; remoteAt = Date.now();
+    }).catch(function () {});
+  }
+  function ansOf(t) { var k = answerKey(t); return answered()[k] || (reopened[k] ? null : remoteAns[qKey(askText(t))]) || null; }
   /* What a decision needs, in four fixed lines. PLAN writes them in the brief's "For Eugenio" section, each starting with its label:
      Now: ... / What changes: ... / What it means for you: ... / PLAN recommends: ...  They are shown here, so the brief need not be opened. */
   var DLAB = [['now', 'Now', /^now$/i], ['change', 'What changes', /^what (changes|would change)$/i], ['means', 'What it means for you', /^(what it means( for you)?|implications?)$/i], ['advice', 'PLAN recommends', /^(plan recommends|recommended|recommendation)$/i]];
@@ -930,7 +949,7 @@
       var wp = pathFor('docs/WAITING.md');
       act = '<div class="nact">' + (wp ? '<a class="btn q" href="' + link(wp) + '">The steps</a>' : '') + '</div><span class="s">Only you can do this, at the machine. Nothing to answer here.</span>';
     } else {
-      var a = answered()[answerKey(t)];
+      var a = ansOf(t);
       act = a ? '<p class="ndone">You answered: <b>' + esc(a.ans) + '</b>' + (a.note ? ', “' + esc(a.note) + '”' : '') + '. <button class="lnk" data-again="' + i + '">Change</button></p>'
         : '<div class="nwrite" id="nw-' + i + '"><textarea id="nt-' + i + '" rows="1" placeholder="Note (needed for a no)" aria-label="A note to go with your answer"></textarea></div>' +
           '<div class="nact"><button class="btn" data-ans="yes" data-i="' + i + '">Yes</button><button class="btn q" data-ans="no" data-i="' + i + '">No</button>' + (!inTask && !last ? '<span class="sp"></span><button class="lnk" data-skip="' + i + '">Later ›</button>' : '') + '</div>';
@@ -984,7 +1003,7 @@
     function send(i, ans, note) {
       // The tap counts at once: the card leaves and the next one comes. The sending goes on behind, one answer after the other,
       // and only a failure brings the question back, with the reason.
-      var t = mine[i], key = answerKey(t), line = answerLine(t, ans, note, new Date());
+      var t = mine[i], key = answerKey(t), line = answerLine(t, ans, note, new Date()); delete reopened[key];
       try { var a = answered(); a[key] = { ans: ans, note: String(note || '').slice(0, 200), at: Date.now() }; localStorage.setItem('irulan.answered', JSON.stringify(a)); } catch (e) {}
       sendState.pending++; sendState.failed = '';
       answerQueue = answerQueue.then(function () { return sendAnswer(line, 0); }).then(function () { sendState.pending--; sendState.sent++; showSend(); }, function (e) {
@@ -1021,7 +1040,7 @@
     el.querySelectorAll('[data-write]').forEach(function (b) { b.addEventListener('click', function () { var i = +b.getAttribute('data-write'); chose(i, 'write'); $('nw-' + i).hidden = false; $('nw-' + i).removeAttribute('data-no'); $('nt-' + i).focus(); msg(i, ''); }); });
     el.querySelectorAll('[data-cancel]').forEach(function (b) { b.addEventListener('click', function () { var i = +b.getAttribute('data-cancel'); chose(i, 'yes'); $('nw-' + i).hidden = true; msg(i, ''); }); });
     el.querySelectorAll('[data-send]').forEach(function (b) { b.addEventListener('click', function () { var i = +b.getAttribute('data-send'), v = $('nt-' + i).value.trim(), no = $('nw-' + i).hasAttribute('data-no'); if (!v) return msg(i, no ? 'Say why first.' : 'Write your answer first.'); send(i, no ? 'no' : 'answer', v); }); });
-    el.querySelectorAll('[data-again]').forEach(function (b) { b.addEventListener('click', function () { var t = mine[+b.getAttribute('data-again')]; try { var a = answered(); delete a[answerKey(t)]; localStorage.setItem('irulan.answered', JSON.stringify(a)); } catch (e) {} if (after) after(); else if (refreshNow) refreshNow(); }); });
+    el.querySelectorAll('[data-again]').forEach(function (b) { b.addEventListener('click', function () { var t = mine[+b.getAttribute('data-again')]; reopened[answerKey(t)] = 1; try { var a = answered(); delete a[answerKey(t)]; localStorage.setItem('irulan.answered', JSON.stringify(a)); } catch (e) {} if (after) after(); else if (refreshNow) refreshNow(); }); });
   }
 
   /* ---------- machines: what each workspace is doing ----------
