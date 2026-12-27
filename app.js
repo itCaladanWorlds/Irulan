@@ -1003,12 +1003,27 @@
     if (!el) return;
     var ts = (all || []).filter(function (t) { return t.status === 'doing' && !(t.fields || {}).workspace && /^A\d/.test(briefId(t)); }).sort(function (a, b) { return idNum(briefId(a)) - idNum(briefId(b)); });
     if (!ts.length) { el.hidden = true; return; }
-    var G = [['yes', 'Wait for a yes on what counts as done'], ['before', 'Wait for earlier work to go in first'], ['check', 'In review or in their checks']], by = { yes: [], before: [], check: [] };
-    ts.forEach(function (t) { var e = String((t.fields || {}).early || ''); by[/bar (not approved|proposed)|yes to/i.test(e) ? 'yes' : /not landed|stands on|shel(f|ves)|joined|round \d/i.test(e) ? 'before' : 'check'].push(t); });
     el.hidden = false;
     el.innerHTML = '<details class="builtd"><summary><b>Built, not in the product yet: ' + ts.length + '</b><span class="note">what each still waits for</span></summary>' +
-      '<p class="note">Finished by a builder and off its machine. Nothing here is lost or holding a machine.</p>' +
-      G.map(function (g) { var l = by[g[0]]; return l.length ? '<details class="parked"><summary>' + g[1] + ': ' + l.length + '</summary><div class="card rows mrows">' + l.map(function (t) { var id = briefId(t), b = pathFor('tasks/alpha/' + id + '-'); return '<a href="' + (b ? link(b) : '#/') + '"><i class="dot"></i><b>' + esc(id) + '</b><span class="s">' + esc((t.title || '').replace(new RegExp('^' + id + '\\s+'), '').replace(new RegExp('^' + id + '\\s+—\\s+'), '')) + '</span></a>'; }).join('') + '</div></details>' : ''; }).join('') + '</details>';
+      '<p class="note">Finished by a builder and off its machine. Nothing here is lost or holding a machine.</p><div id="builtg"><p class="note">Reading the tasks…</p></div></details>';
+    var row = function (t) { var id = briefId(t), b = pathFor('tasks/alpha/' + id + '-'); return '<a href="' + (b ? link(b) : '#/') + '"><i class="dot"></i><b>' + esc(id) + '</b><span class="s">' + esc((t.title || '').replace(new RegExp('^' + id + '\\s+'), '').replace(new RegExp('^' + id + '\\s+—\\s+'), '')) + '</span></a>'; };
+    // What each one waits for is read from its brief as it stands now (bar: and guard: in the front matter), not from the note
+    // written when it was started, which goes stale.
+    var done = false;
+    el.querySelector('.builtd').addEventListener('toggle', function () {
+      if (!this.open || done) return; done = true;
+      Promise.all(ts.map(function (t) {
+        var b = pathFor('tasks/alpha/' + briefId(t) + '-'); if (!b) return { t: t, g: 'check' };
+        return (decCache[b] = decCache[b] || rpc('irulan_page', { path: b })).then(function (p) {
+          var fm = (/^---\n([\s\S]*?)\n---/.exec((p && p.body) || '') || ['', ''])[1], bar = (/^bar:[ \t]*(\S+)/m.exec(fm) || [])[1] || '', guard = /^guard:[ \t]*yes/m.test(fm);
+          return { t: t, g: bar && bar !== 'approved' ? 'yes' : guard ? 'pass' : 'auto' };
+        }).catch(function () { return { t: t, g: 'check' }; });
+      })).then(function (rs) {
+        var G = [['yes', 'Wait for your yes on what counts as done, and it is not in your list', 'PLAN has to ask you these.'], ['pass', 'Go in with your password, in an approval line', 'They change a guard, so approve.sh lands them. They come to you as a line when their checks are through.'], ['auto', 'Go in by themselves', 'Once their review and checks are through and the work under them is in.'], ['check', 'Could not be read', '']];
+        var box = $('builtg'); if (!box) return;
+        box.innerHTML = G.map(function (g) { var l = rs.filter(function (r) { return r.g === g[0]; }).map(function (r) { return r.t; }); return l.length ? '<details class="parked"' + (g[0] === 'yes' ? ' open' : '') + '><summary>' + g[1] + ': ' + l.length + '</summary>' + (g[2] ? '<p class="note">' + g[2] + '</p>' : '') + '<div class="card rows mrows">' + l.map(row).join('') + '</div></details>' : ''; }).join('');
+      });
+    });
   }
 
   var refreshNow = null, lookCache = {};
