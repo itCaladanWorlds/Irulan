@@ -308,8 +308,13 @@
             var own = 'cd ~/p4/eugenio-edit && ~/Git/Ix/tools/station/p4/approve.sh ' + ap.map(function (i) { return askKind(mine[i]).shelf + ' ' + briefId(mine[i]); }).join(' ');
             // PLAN's own line for today is used only if it names exactly the changes that wait now; otherwise the line is put together from them.
             var pairs = function (l) { return (l.split('approve.sh')[1] || '').trim().split(/\s+/).sort().join(' '); }, line = approveLine && pairs(approveLine) === pairs(own) ? approveLine : own;
+            // He can say "I am running it": the line shrinks to one quiet row, and it leaves by itself when the changes have landed.
+            var run = null; try { run = JSON.parse(localStorage.getItem('irulan.lineRunning') || 'null'); } catch (e) {}
+            if (run && run.key !== pairs(own)) { run = null; try { localStorage.removeItem('irulan.lineRunning'); } catch (e) {} }
+            lineWatch = ap.map(function (i) { return mine[i].id; }); lineKey = pairs(own);
+            if (run) return '<div class="nline run"><b>Approval line running</b><span class="s">' + esc(ap.map(function (i) { return briefId(mine[i]); }).join(', ')) + ', since ' + esc(new Date(run.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })) + '. This goes away when they have landed. <button class="lnk" id="nline-undo">Not running</button></span></div>';
             return '<div class="nline"><b>An approval line is ready: ' + ap.length + ' finished ' + (ap.length === 1 ? 'change waits' : 'changes wait') + ' for your password</b><span class="s">' + esc(ap.map(function (i) { return briefId(mine[i]); }).join(', ')) + '. Work built on top of them cannot go in before they do.</span>' +
-              '<div class="ncmd"><code id="nc-line">' + esc(line) + '</code><button class="btn q" data-copy="nc-line">Copy</button></div><span class="s">In a plain Terminal on the Mac mini. Write "landing now" in BUILD first.</span></div>';
+              '<div class="ncmd"><code id="nc-line">' + esc(line) + '</code><button class="btn q" data-copy="nc-line">Copy</button></div><div class="nact"><button class="btn q" id="nline-run">I am running it</button><span class="s">In a plain Terminal on the Mac mini. Write "landing now" in BUILD first.</span></div></div>';
           })() +
           (cur !== undefined ? '<div class="nfocus"><div class="nstep">Decision ' + (dec.indexOf(cur) + 1) + ' of ' + dec.length + '</div>' + needRow(mine[cur], cur, false, dec.length < 2) + '</div>' : '<p class="none">No decision is waiting for you.</p>') +
           (dec.length > 1 ? '<div class="nqueue"><div class="lab">Then</div>' + dec.filter(function (i) { return i !== cur; }).map(function (i) { return '<button type="button" class="nrow" data-focus="' + i + '"><span>' + esc(qOf(mine[i])) + '</span><i>›</i></button>'; }).join('') + '</div>' : '') +
@@ -320,6 +325,17 @@
         var shownKey = cur !== undefined ? answerKey(mine[cur]) : '', fc = $('needs').querySelector('.nfocus');
         if (fc && needShown !== null && shownKey !== needShown) fc.classList.add('nin');
         needShown = shownKey;
+        var lr = $('nline-run'), lu = $('nline-undo');
+        if (lr) lr.addEventListener('click', function () { try { localStorage.setItem('irulan.lineRunning', JSON.stringify({ key: lineKey, at: Date.now() })); } catch (e) {} drawNeeds(); });
+        if (lu) lu.addEventListener('click', function () { try { localStorage.removeItem('irulan.lineRunning'); } catch (e) {} drawNeeds(); });
+        // While a line runs, look every minute whether its changes have landed; when none of them waits any more, read the page again.
+        if (lineTimer) { clearInterval(lineTimer); lineTimer = null; }
+        if (lu && lineWatch.length) lineTimer = setInterval(function () {
+          if (!$('needs') || !$('nline-undo')) { clearInterval(lineTimer); lineTimer = null; return; }
+          sb.schema('work').from('items').select('id,status').in('id', lineWatch).then(function (r) {
+            if (r && r.data && !r.data.some(function (x) { return x.status === 'waiting'; })) { clearInterval(lineTimer); lineTimer = null; try { localStorage.removeItem('irulan.lineRunning'); } catch (e) {} route(); }
+          }, function () {});
+        }, 60000);
         needsRedraw = drawNeeds; needsInit($('needs'), mine, drawNeeds); decisions(mine); showSend();
         $('needs').querySelectorAll('[data-focus]').forEach(function (b) { b.addEventListener('click', function () { needFocus = answerKey(mine[+b.getAttribute('data-focus')]); drawNeeds(); var f = $('needs').querySelector('.nfocus'); if (f) f.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }); });
         $('needs').querySelectorAll('[data-skip]').forEach(function (b) { b.addEventListener('click', function () { var at = dec.indexOf(+b.getAttribute('data-skip')); needFocus = answerKey(mine[dec[(at + 1) % dec.length]]); drawNeeds(); }); });
@@ -824,7 +840,7 @@
   // A note that ends in: Type in BUILD: "the exact words" is something only his own words in that tab can allow
   // (a session's safety check trusts what he types there, never a file). The words are shown ready to copy.
   var SAY = /Type in (BUILD|PLAN):\s*["“]([^"”]{8,600})["”]/i;
-  var ASKED = 'docs/records/ASKED.md', needFocus = null, needShown = null, approveLine = '';
+  var ASKED = 'docs/records/ASKED.md', needFocus = null, needShown = null, approveLine = '', lineWatch = [], lineKey = '', lineTimer = null;
   function askedItems(body) {
     var open = /\n## Open\n([\s\S]*?)(\n## |$)/.exec(body || ''), out = [];
     if (!open) return out;
