@@ -329,7 +329,7 @@
         var ts = by_[cur.gate], ids = function (f) { return ts.filter(f).map(briefId).sort(function (a, b) { return idNum(a) - idNum(b); }); };
         // Every task being built, whatever its step: the builders work ahead of the current gate.
         var building = all.filter(function (t) { return t.status === 'doing'; }).sort(function (a, b) { return idNum(briefId(a)) - idNum(briefId(b)); }), ready = ids(function (t) { return (t.status === 'todo' || t.status === 'backlog') && !waits[t.id]; });
-        var c = { done: 0, doing: 0, waiting: 0 }; ts.forEach(function (t) { if (c[t.status] != null) c[t.status]++; });
+        var c = { done: 0, doing: 0, waiting: 0 }; ts.forEach(function (t) { var k = t.status === 'waiting' ? (needsHim(t) ? 'waiting' : waitOf(t) === 'answered' ? 'doing' : '') : t.status; if (c[k] != null) c[k]++; });
         var n = ts.length, todo = n - c.done - c.doing - c.waiting, pc = function (k) { return (100 * c[k] / n).toFixed(2) + '%'; };
         var graph = '<div class="segbar" role="img" aria-label="' + c.done + ' of ' + n + ' tasks done"><i class="d" data-w="' + pc('done') + '"></i><i class="p" data-w="' + pc('doing') + '"></i><i class="w" data-w="' + pc('waiting') + '"></i></div>' +
           '<div class="legend"><span><i class="d"></i><b>' + c.done + '</b> of ' + n + ' done</span><span><i class="p"></i><b>' + c.doing + '</b> being built</span>' + (c.waiting ? '<span><i class="w"></i><b>' + c.waiting + '</b> waiting on you</span>' : '') + '<span><i></i><b>' + todo + '</b> to do' + (ready.length ? ', ' + ready.length + ' ready' : '') + '</span></div>';
@@ -342,8 +342,20 @@
   }
   /* ---------- steps: every task of each step, as a list ----------
      Task status has one home, Mentat's tables (work.items, work.deps). This page only reads them and shows a tag per task. */
-  var TAG = { review: ['In review', 'doing'], doing: ['Being built', 'doing'], waiting: ['Waiting on you', 'waiting'], ready: ['Ready to start', 'ready'], blocked: ['To do', 'todo'], done: ['Done', 'done'] };
-  var ORDER = { doing: 0, review: 0, waiting: 1, ready: 2, blocked: 3, done: 4 };
+  var TAG = { review: ['Built, not in yet', 'doing'], doing: ['Being built', 'doing'], waiting: ['Waiting on you', 'waiting'], machine: ['Needs you at a machine', 'waiting'], answered: ['Answered by you', 'doing'], held: ['Waiting', 'todo'], parked: ['Parked', 'todo'], ready: ['Ready to start', 'ready'], blocked: ['To do', 'todo'], done: ['Done', 'done'] };
+  var ORDER = { waiting: 0, machine: 0, doing: 1, review: 1, answered: 1, ready: 2, held: 3, blocked: 3, parked: 3, done: 4 };
+  /* Mentat has one status "waiting" for four different things. Every view tells them apart the same way, so that "waiting on you"
+     means the same on Today and under Steps: a question he has not answered. */
+  function waitOf(t) {
+    var w = t.waiting_on || '';
+    if (/^PLAN:\s*parked/i.test(w)) return 'parked';
+    if (!/^Eugenio:/i.test(w)) return 'held';
+    var k = askKind(t).k;
+    if (k === 'approve' || k === 'say' || k === 'hands') return 'machine';
+    if (k === 'ask' && answered()[answerKey(t)]) return 'answered';
+    return 'waiting';
+  }
+  function needsHim(t) { var k = t.status === 'waiting' ? waitOf(t) : ''; return k === 'waiting' || k === 'machine'; }
   function briefId(t) { var f = t.fields || {}; return f.plan_id || (/^([A-Z]\d+)\b/.exec(t.title || '') || [])[1] || ''; }
   // Which machine holds a task: Mentat's fields.workspace. A task "being built" with none is shelved, in review or in its checks.
   var WSNAME = { 'agent-hub': 'Builder 1', 'agent-hub-2': 'Builder 2', 'agent-hub-3': 'Look lane', laptop: 'Laptop' };
@@ -395,21 +407,21 @@
       all.forEach(function (t) { byId[t.id] = t; });
       var waitsFor = {};
       if (!dr.error && dr.data) dr.data.forEach(function (d) { var a = byId[d.from_id]; if (a && a.status !== 'done') (waitsFor[d.to_id] = waitsFor[d.to_id] || []).push(briefId(a)); });
-      function kind(t) { return t.status === 'done' ? 'done' : t.status === 'doing' ? (whereOf(t) ? 'doing' : 'review') : t.status === 'waiting' ? 'waiting' : (waitsFor[t.id] || []).length ? 'blocked' : 'ready'; }
+      function kind(t) { return t.status === 'done' ? 'done' : t.status === 'doing' ? (whereOf(t) ? 'doing' : 'review') : t.status === 'waiting' ? waitOf(t) : (waitsFor[t.id] || []).length ? 'blocked' : 'ready'; }
       gates.forEach(function (g) {
         var box = document.querySelector('[data-rows="' + g.gate + '"]'), cnt = document.querySelector('.cnt[data-g="' + g.gate + '"]');
         var ts = all.filter(function (t) { return t.fields && t.fields.gate === g.gate; });
         if (!ts.length) { box.innerHTML = '<p class="note pad">No tasks yet. They are written when the step before passes its gate.</p>'; return; }
         ts.sort(function (a, b) { return (ORDER[kind(a)] - ORDER[kind(b)]) || idNum(briefId(a)) - idNum(briefId(b)); });
-        var n = { done: 0, doing: 0, waiting: 0 }; ts.forEach(function (t) { var k = kind(t); if (k === 'review') k = 'doing'; if (n[k] != null) n[k]++; });
+        var n = { done: 0, doing: 0, waiting: 0, parked: 0 }; ts.forEach(function (t) { var k = kind(t); if (k === 'review' || k === 'answered') k = 'doing'; if (k === 'machine') k = 'waiting'; if (n[k] != null) n[k]++; });
         var sp = document.querySelector('.sp-pill[data-g="' + g.gate + '"]');
         if (sp && !/passed/i.test(g.status || '') && (n.done || n.doing || n.waiting)) sp.innerHTML = pill('In progress');
-        cnt.innerHTML = '<b>' + n.done + '</b> of ' + ts.length + ' done' + (n.doing ? ' · ' + n.doing + ' being built' : '') + (n.waiting ? ' · ' + n.waiting + ' waiting on you' : '');
+        cnt.innerHTML = '<b>' + n.done + '</b> of ' + ts.length + ' done' + (n.doing ? ' · ' + n.doing + ' being built' : '') + (n.waiting ? ' · ' + n.waiting + ' waiting on you' : '') + (n.parked ? ' · ' + n.parked + ' parked' : '');
         box.innerHTML = ts.map(function (t) {
           var id = briefId(t), k = kind(t), tg = TAG[k];
           var title = (t.title || '').replace(new RegExp('^' + id + '\\s+'), '');
           var target = (k === 'done' && id && pathFor('docs/records/' + id + '.md')) || (id && pathFor('tasks/alpha/' + id + '-'));
-          var why = k === 'doing' ? 'On ' + whereOf(t) : k === 'review' ? 'Shelved: in review or in its checks, no builder on it' : k === 'done' ? day(t.finished_on) : k === 'waiting' ? (t.waiting_on || '') : k === 'blocked' ? 'Starts after ' + (waitsFor[t.id] || []).sort(function (a, b) { return idNum(a) - idNum(b); }).join(', ') : '';
+          var why = k === 'doing' ? 'On ' + whereOf(t) : k === 'review' ? 'Finished by a builder; in review, in its checks or waiting to go in' : k === 'done' ? day(t.finished_on) : k === 'parked' ? 'Can wait: your scope list of 26 December' : k === 'answered' ? 'PLAN is picking your answer up' : (k === 'waiting' || k === 'machine' || k === 'held') ? (t.waiting_on || '').replace(/^Eugenio:\s*/i, '') : k === 'blocked' ? 'Starts after ' + (waitsFor[t.id] || []).sort(function (a, b) { return idNum(a) - idNum(b); }).join(', ') : '';
           var inner = '<span class="id">' + esc(id) + '</span><b>' + esc(title) + areaTag(t) + '</b><span class="tagl ' + tg[1] + '">' + tg[0] + '</span>' + (why ? '<span class="s">' + esc(why) + '</span>' : '');
           var cls = 'trow' + (areaOf(t) ? ' in-' + areaOf(t) : '');
           return target ? '<a class="' + cls + '" href="' + link(target) + '">' + inner + '</a>' : '<div class="' + cls + '">' + inner + '</div>';
