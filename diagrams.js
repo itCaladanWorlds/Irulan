@@ -22,6 +22,10 @@
    Frame;SceneRender;PostProcessing 0.276
    Frame;SceneRender;PostProcessing;TemporalSuperResolution 2.44
    ```
+   It is a tool, not a picture: press a block to read it (time, share, where it is called from, what is inside), press it again
+   to look inside; "Worst offenders" ranks every name by its own work; charts of one page with the same unit are also laid on one
+   scale above the first. `say: Name = plain words` (as many lines as wanted) explains a name to a newcomer. The unit is free: ms
+   for time, KiB for file sizes, lines for code, so the same chart shows where size goes as well as where time goes.
    A flame chart from folded stacks, the format every profiler can write: callers left to right, separated by ";", then the time
    spent in the last one ITSELF (not in what it calls). Width is time. Names with wait, sleep, idle or stall are drawn as waiting;
    names that match `ours:` (a regular expression, default Ix classes) as our code. Up to 6,000 rows.
@@ -71,8 +75,8 @@
   function anime() { return root.anime && !reduce ? root.anime : null; }
 
   /* ---------- parsing ---------- */
-  var OPTIONS = { flow: ['title', 'loop', 'id', 'source'], bars: ['title', 'unit', 'max', 'id', 'source'], plot: ['title', 'x', 'y', 'series', 'dashed', 'mark', 'target', 'group', 'height', 'id', 'source'], flame: ['title', 'unit', 'root', 'ours', 'id', 'source'] };
-  var MULTI = { mark: 1, target: 1 };
+  var OPTIONS = { flow: ['title', 'loop', 'id', 'source'], bars: ['title', 'unit', 'max', 'id', 'source'], plot: ['title', 'x', 'y', 'series', 'dashed', 'mark', 'target', 'group', 'height', 'id', 'source'], flame: ['title', 'unit', 'root', 'ours', 'say', 'id', 'source'] };
+  var MULTI = { mark: 1, target: 1, say: 1 };
   function parse(kind, src) {
     var opts = {}, rows = [];
     String(src).split('\n').forEach(function (line) {
@@ -330,6 +334,9 @@
   function flame(box, stacks, opts) {
     opts = opts || {};
     var unit = opts.unit || '', ours = null; try { ours = new RegExp(opts.ours || '^[UAFSE]?Ix[A-Z_]', ''); } catch (e) { ours = /^[UAFSE]?Ix[A-Z_]/; }
+    // Plain words for a name: "say: TemporalSuperResolution = edge smoothing". A name counts when it begins with the words before "=".
+    var words = (opts.say || []).map(function (l) { var m = /^(.*?)\s+=\s+(.*)$/.exec(l); return m ? [m[1].trim(), m[2].trim()] : null; }).filter(Boolean);
+    var sayOf = function (name) { for (var i = 0; i < words.length; i++) if (name.indexOf(words[i][0]) === 0) return words[i][1]; return ''; };
     var top = { name: opts.root || 'All', kids: {}, list: [], self: 0, total: 0, up: null, depth: 0 };
     stacks.forEach(function (st) {
       var n = top; st[0].forEach(function (name) { name = name.trim(); if (!name) return; var c = n.kids[name]; if (!c) { c = n.kids[name] = { name: name, kids: {}, list: [], self: 0, total: 0, up: n, depth: n.depth + 1 }; n.list.push(c); } n = c; });
@@ -338,64 +345,158 @@
     (function sum(n) { n.total = n.self; n.list.forEach(function (c) { n.total += sum(c); }); n.list.sort(function (a, b) { return b.total - a.total; }); return n.total; })(top);
     // One real root: a chart whose stacks all begin with the same name starts there.
     if (!opts.root && top.list.length === 1 && !top.self) { top = top.list[0]; top.up = null; (function lift(n, d) { n.depth = d; n.list.forEach(function (c) { lift(c, d + 1); }); })(top, 0); }
-    var fmt = function (v) { return (v >= 100 ? v.toFixed(0) : v >= 10 ? v.toFixed(1) : v >= 1 ? v.toFixed(2) : v >= 0.01 ? v.toFixed(3) : v.toPrecision(2)) + (unit ? ' ' + unit : ''); };
+    var fmt = function (v) { return (v >= 100 ? v.toFixed(0) : v >= 10 ? v.toFixed(1) : v >= 1 ? v.toFixed(2) : v >= 0.01 ? v.toFixed(3) : v > 0 ? v.toPrecision(2) : '0') + (unit ? ' ' + unit : ''); };
     var pct = function (a, b) { var p = b ? a / b * 100 : 0; return (p >= 10 ? p.toFixed(0) : p >= 1 ? p.toFixed(1) : p.toFixed(2)) + ' %'; };
     var kindOf = function (n) { return FL_WAIT.test(n.name) && !FL_WAKE.test(n.name) ? 'w' : ours.test(n.name) ? 'x' : 'e'; };
+    var KIND = { e: 'Work', x: 'Our code', w: 'Waiting' };
+    // Every name once, with all its places added up: what a name costs by itself, wherever it is called from.
+    var byName = {}, names = [];
+    (function walk(n) { if (n !== top || !opts.root) { var b = byName[n.name]; if (!b) { b = byName[n.name] = { name: n.name, self: 0, places: [], kind: kindOf(n) }; names.push(b); } b.self += n.self; b.places.push(n); } n.list.forEach(walk); })(top);
+    names.forEach(function (b) { b.places.sort(function (x, y) { return y.total - x.total; }); });
+
     box.className = 'dg dg-flame'; box.textContent = '';
     if (opts.title) box.appendChild(h('div', 'dg-title', opts.title));
-    var bar = h('div', 'dg-flbar'), find = h('input'), back = h('button', 'dg-flbtn', 'Whole chart'), found = h('span', 'dg-flfound');
-    find.type = 'search'; find.placeholder = 'Find a name'; find.setAttribute('aria-label', 'Find a name in this chart'); back.type = 'button'; back.hidden = true;
-    bar.appendChild(find); bar.appendChild(found); bar.appendChild(h('span', 'sp')); bar.appendChild(back);
+    var bar = h('div', 'dg-flbar'), tabs = h('div', 'dg-fltabs'), tChart = h('button', 'on', 'Chart'), tWorst = h('button', null, 'Worst offenders');
+    tChart.type = tWorst.type = 'button'; tabs.setAttribute('role', 'group'); tabs.setAttribute('aria-label', 'View'); tabs.appendChild(tChart); tabs.appendChild(tWorst);
+    var find = h('input'), found = h('span', 'dg-flfound'), lev = h('button', 'dg-flbtn', 'All levels'), back = h('button', 'dg-flbtn', 'Whole chart');
+    find.type = 'search'; find.placeholder = 'Find a name'; find.setAttribute('aria-label', 'Find a name in this chart'); back.type = lev.type = 'button'; back.hidden = true;
+    bar.appendChild(tabs); bar.appendChild(find); bar.appendChild(found); bar.appendChild(h('span', 'sp')); bar.appendChild(lev); bar.appendChild(back);
+    var crumb = h('div', 'dg-flcrumb'), body = h('div', 'dg-flbody'), main = h('div', 'dg-flmain'), wrap = h('div', 'dg-flwrap'), worst = h('div', 'dg-flworst'), panel = h('div', 'dg-flpanel');
+    worst.hidden = true; panel.setAttribute('aria-live', 'polite');
     var leg = h('div', 'dg-flleg'); [['e', 'Work'], ['x', 'Our code'], ['w', 'Waiting']].forEach(function (x) { var sp = h('span'); sp.appendChild(h('i', 'fl-' + x[0])); sp.appendChild(document.createTextNode(x[1])); leg.appendChild(sp); });
-    var wrap = h('div', 'dg-flwrap'), info = h('div', 'dg-flinfo'); info.setAttribute('aria-live', 'polite');
-    box.appendChild(bar); box.appendChild(wrap); box.appendChild(info); box.appendChild(leg);
-    var zoom = top, pick = null, q = '', ROW = 19, lastW = 0;
+    leg.appendChild(h('span', 'hint', 'Press a block to read it. Press it again to look inside.'));
+    main.appendChild(wrap); main.appendChild(worst); main.appendChild(leg); body.appendChild(main); body.appendChild(panel);
+    box.appendChild(bar); box.appendChild(crumb); box.appendChild(body);
+    var START = 5, zoom = top, pick = top, q = '', levels = START, tab = 'chart', noWait = true, ROW = 19, lastW = 0, deepest = 0;
+    (function d(n, k) { if (k > deepest) deepest = k; n.list.forEach(function (c) { d(c, k + 1); }); })(top, 0);
+    if (deepest < START) lev.hidden = true;
     // The classic flame colours: every name gets its own warm tone between red and yellow, always the same one for the same name.
     function warm(name) { var x = 0; for (var i = 0; i < name.length; i++) x = (x * 31 + name.charCodeAt(i)) >>> 0; return 'hsl(' + (x % 52 + 2) + ' ' + (78 + (x >> 8) % 17) + '% ' + (52 + (x >> 16) % 10) + '%)'; }
-    function say(n) {
-      n = n || pick || zoom; info.textContent = '';
-      info.appendChild(h('b', null, n.name));
-      var bits = [fmt(n.total), pct(n.total, top.total) + ' of the whole'];
-      if (n.up) bits.push(pct(n.total, n.up.total) + ' of ' + (n.up.name.length > 34 ? n.up.name.slice(0, 32) + '…' : n.up.name));
-      if (n.list.length && n.self / top.total >= 0.0005) bits.push('itself ' + fmt(n.self));
-      info.appendChild(h('span', null, bits.join(' · ')));
+    function short(t, n) { return t.length > n ? t.slice(0, n - 1) + '…' : t; }
+    function select(n, into) {
+      pick = n;
+      if (into && n.list.length) zoom = n;
+      else { var a = n, inside = false; while (a) { if (a === zoom) inside = true; a = a.up; } if (!inside) zoom = n.up || top; }
+      back.hidden = zoom === top; show('chart'); draw(); detail(); trail();
     }
+    function trail() {
+      crumb.textContent = ''; var path = []; for (var a = zoom; a; a = a.up) path.unshift(a);
+      if (path.length < 2) { crumb.hidden = true; return; } crumb.hidden = false;
+      path.forEach(function (n, i) { if (i) crumb.appendChild(h('i', null, '›')); var b = h('button', n === zoom ? 'on' : null, short(n.name, 30)); b.type = 'button'; b.title = n.name; b.addEventListener('click', function () { select(n, true); }); crumb.appendChild(b); });
+    }
+    function stat(dl, k, v) { var d = h('div'); d.appendChild(h('dt', null, k)); d.appendChild(h('dd', null, v)); dl.appendChild(d); }
+    function rowsOf(list, whole, onPick, cap) {
+      var box2 = h('div', 'dg-flrows'), max = list.length ? list[0].v : 0;
+      list.slice(0, cap).forEach(function (r) {
+        var b = h('button'), lab = h('span', 'n', r.name), val = h('span', 'v', fmt(r.v) + ' · ' + pct(r.v, whole)), track = h('span', 't'), fill = h('i', 'fl-' + r.kind);
+        b.type = 'button'; b.title = r.name; fill.style.width = (max ? Math.max(1, r.v / max * 100) : 0) + '%'; if (r.kind === 'e') fill.style.background = warm(r.name);
+        track.appendChild(fill); b.appendChild(lab); b.appendChild(val); b.appendChild(track); if (r.say) b.appendChild(h('span', 's', r.say));
+        b.addEventListener('click', function () { onPick(r); }); box2.appendChild(b);
+      });
+      return box2;
+    }
+    function detail() {
+      var n = pick || zoom, k = kindOf(n), b = byName[n.name]; panel.textContent = '';
+      var head = h('div', 'dg-flhead'); head.appendChild(h('span', 'chip fl-' + k, n === top && opts.root ? 'The whole' : KIND[k])); panel.appendChild(head);
+      panel.appendChild(h('h4', null, n.name)); var sy = sayOf(n.name); if (sy) panel.appendChild(h('p', 'say', 'In plain words: ' + sy + '.'));
+      var dl = h('dl'); stat(dl, 'Takes', fmt(n.total)); stat(dl, 'Of the whole', pct(n.total, top.total));
+      if (n.up) stat(dl, 'Of what holds it', pct(n.total, n.up.total));
+      if (n.list.length && n.self / top.total >= 0.0005) stat(dl, 'Its own work', fmt(n.self));
+      if (b && b.places.length > 1) stat(dl, 'All ' + b.places.length + ' places', fmt(b.places.reduce(function (a, x) { return a + x.total; }, 0)));
+      panel.appendChild(dl);
+      var act = h('div', 'dg-flact');
+      if (n.list.length && n !== zoom) { var zi = h('button', 'dg-flbtn pri', 'Look inside'); zi.type = 'button'; zi.addEventListener('click', function () { select(n, true); }); act.appendChild(zi); }
+      if (zoom !== top) { var up = h('button', 'dg-flbtn', 'Up one level'); up.type = 'button'; up.addEventListener('click', function () { select(zoom.up || top, true); }); act.appendChild(up); }
+      if (b && b.places.length > 1) { var ev = h('button', 'dg-flbtn', 'Mark all ' + b.places.length); ev.type = 'button'; ev.addEventListener('click', function () { find.value = q = n.name; draw(); }); act.appendChild(ev); }
+      if (act.childNodes.length) panel.appendChild(act);
+      if (n.up) {
+        panel.appendChild(h('h5', null, 'Called from')); var pth = h('div', 'dg-flpath'), chain = []; for (var a = n.up; a; a = a.up) chain.unshift(a);
+        chain.forEach(function (c) { var pb = h('button', null, short(c.name, 44)); pb.type = 'button'; pb.title = c.name; pb.addEventListener('click', function () { select(c, false); }); pth.appendChild(pb); });
+        panel.appendChild(pth);
+      }
+      if (n.list.length) {
+        panel.appendChild(h('h5', null, 'Inside it, largest first'));
+        panel.appendChild(rowsOf(n.list.map(function (c) { return { name: c.name, v: c.total, kind: kindOf(c), node: c, say: sayOf(c.name) }; }), n.total, function (r) { select(r.node, false); }, 8));
+        if (n.list.length > 8) panel.appendChild(h('p', 'note', 'and ' + (n.list.length - 8) + ' smaller ones'));
+      } else panel.appendChild(h('p', 'note', 'Nothing is measured inside this one.'));
+    }
+    function drawWorst() {
+      worst.textContent = '';
+      var opt = h('label', 'dg-flopt'), cb = h('input'); cb.type = 'checkbox'; cb.checked = noWait; opt.appendChild(cb); opt.appendChild(document.createTextNode(' Leave out waiting')); cb.addEventListener('change', function () { noWait = cb.checked; drawWorst(); });
+      worst.appendChild(h('p', 'note', 'Every name once, by the time it spends in its own work, all its places added up. This is where a repair pays most.')); worst.appendChild(opt);
+      var list = names.filter(function (b) { return b.self > 0 && !(noWait && b.kind === 'w') && b.name !== '(many small ones)'; }).sort(function (x, y) { return y.self - x.self; }).map(function (b) { return { name: b.name, v: b.self, kind: b.kind, b: b, say: sayOf(b.name) }; });
+      worst.appendChild(rowsOf(list, top.total, function (r) { find.value = q = r.name; select(r.b.places[0], false); }, 15));
+    }
+    function show(t) { tab = t; tChart.className = t === 'chart' ? 'on' : ''; tWorst.className = t === 'worst' ? 'on' : ''; tChart.setAttribute('aria-pressed', t === 'chart'); tWorst.setAttribute('aria-pressed', t === 'worst'); wrap.hidden = t !== 'chart'; leg.hidden = t !== 'chart'; worst.hidden = t !== 'worst'; if (t === 'worst') drawWorst(); }
     function draw() {
       var W = Math.floor(wrap.clientWidth); if (!W) return; lastW = W;
       var path = []; for (var a = zoom.up; a; a = a.up) path.unshift(a);
-      var deep = 0; (function d(n, k) { if (n.total / zoom.total * W < 0.35) return; if (k > deep) deep = k; n.list.forEach(function (c) { d(c, k + 1); }); })(zoom, 0);
-      var rows = path.length + deep + 1, svg = sv('svg', { viewBox: '0 0 ' + W + ' ' + rows * ROW, width: W, height: rows * ROW, role: 'img', 'aria-label': (opts.title || 'Flame chart') + ': ' + zoom.name + ' ' + fmt(zoom.total) + (zoom.list.length ? '; largest inside: ' + zoom.list.slice(0, 3).map(function (c) { return c.name + ' ' + fmt(c.total); }).join(', ') : '') });
+      var deep = 0; (function d(n, k) { if (n.total / zoom.total * W < 0.35 || k > levels) return; if (k > deep) deep = k; n.list.forEach(function (c) { d(c, k + 1); }); })(zoom, 0);
+      var rows = path.length + deep + 1, svg = sv('svg', { viewBox: '0 0 ' + W + ' ' + (rows * ROW + 4), width: W, height: rows * ROW + 4, role: 'img', 'aria-label': (opts.title || 'Flame chart') + ': ' + zoom.name + ' ' + fmt(zoom.total) + (zoom.list.length ? '; largest inside: ' + zoom.list.slice(0, 3).map(function (c) { return c.name + ' ' + fmt(c.total); }).join(', ') : '') });
       var re = null; if (q) { try { re = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i'); } catch (e) { re = null; } }
       var hitSum = 0;
-      function block(n, x, w, row, cls) {
+      function block(n, x, w, row, cls, more) {
         var g = sv('g', { 'class': 'fl ' + cls + (re && re.test(n.name) ? ' hit' : '') + (n === pick ? ' on' : '') });
-        var y = (rows - 1 - row) * ROW;   // the root is the bottom row and the calls rise from it, as flames do
+        var y = (rows - 1 - row) * ROW + 4;   // the root is the bottom row and the calls rise from it, as flames do
         var r = sv('rect', { x: x.toFixed(1), y: y, width: Math.max(0.35, w - (w > 3 ? 0.8 : 0)).toFixed(2), height: ROW - 1.5, rx: w > 6 ? 2 : 0 });
         if (/fl-e/.test(cls)) r.setAttribute('fill', warm(n.name));
         g.appendChild(r);
+        // A block with more levels above it than are shown wears a small cap: there is more inside.
+        if (more && w > 5) g.appendChild(sv('rect', { 'class': 'cap', x: (x + 1).toFixed(1), y: y - 3.5, width: Math.max(1, w - 2.8).toFixed(1), height: 2, rx: 1 }));
         var room = Math.floor((w - 7) / 6);
         if (room >= 3) { var t = sv('text', { x: (x + 4).toFixed(1), y: y + 13 }); t.textContent = n.name.length <= room ? n.name : n.name.slice(0, room - 1) + '…'; g.appendChild(t); }
         var tt = sv('title', {}); tt.textContent = n.name + ' · ' + fmt(n.total) + ' · ' + pct(n.total, top.total); g.appendChild(tt);
         if (w >= 18) { g.setAttribute('tabindex', '0'); g.setAttribute('role', 'button'); g.setAttribute('aria-label', n.name + ', ' + fmt(n.total)); }
-        var go = function () { pick = n; if (n.list.length || n !== zoom) zoom = (n === zoom && n.up) ? n.up : (n.list.length ? n : zoom); back.hidden = zoom === top; draw(); say(n); };
+        var go = function () { select(n, n === pick); };
         g.addEventListener('click', go); g.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
-        g.addEventListener('mouseenter', function () { say(n); }); g.addEventListener('mouseleave', function () { say(); });
         svg.appendChild(g);
       }
-      path.forEach(function (n, i) { block(n, 0, W, i, 'fl-anc'); });
-      (function lay(n, x, w, row) {
-        block(n, x, w, row, 'fl-' + kindOf(n) + (n.depth % 2 ? ' alt' : ''));
+      path.forEach(function (n, i) { block(n, 0, W, i, 'fl-anc', false); });
+      (function lay(n, x, w, row, k) {
+        var cut = k >= levels && n.list.some(function (c) { return c.total / n.total * w >= 0.35; });
+        block(n, x, w, row, 'fl-' + kindOf(n), cut);
         if (re && re.test(n.name)) { var inside = false; for (var u = n.up; u && u !== zoom.up; u = u.up) if (re.test(u.name)) inside = true; if (!inside) hitSum += n.total; }
-        var cx = x; n.list.forEach(function (c) { var cw = c.total / n.total * w; if (cw >= 0.35) lay(c, cx, cw, row + 1); cx += cw; });
-      })(zoom, 0, W, path.length);
+        if (k >= levels) return;
+        var cx = x; n.list.forEach(function (c) { var cw = c.total / n.total * w; if (cw >= 0.35) lay(c, cx, cw, row + 1, k + 1); cx += cw; });
+      })(zoom, 0, W, path.length, 0);
       wrap.textContent = ''; wrap.appendChild(svg);
       found.textContent = re ? (hitSum ? fmt(hitSum) + ', ' + pct(hitSum, zoom.total) + ' of what is shown' : 'not in what is shown') : '';
     }
-    find.addEventListener('input', function () { q = find.value.trim(); draw(); });
-    back.addEventListener('click', function () { zoom = top; pick = null; back.hidden = true; draw(); say(); });
-    requestAnimationFrame(function () { draw(); say(); });
-    if (root.ResizeObserver) new ResizeObserver(function () { if (Math.floor(wrap.clientWidth) !== lastW) draw(); }).observe(wrap);
+    find.addEventListener('input', function () { q = find.value.trim(); if (tab === 'chart') draw(); });
+    back.addEventListener('click', function () { zoom = top; pick = top; back.hidden = true; draw(); detail(); trail(); });
+    lev.addEventListener('click', function () { levels = levels === START ? 99 : START; lev.textContent = levels === START ? 'All levels' : 'Fewer levels'; draw(); });
+    tChart.addEventListener('click', function () { show('chart'); draw(); }); tWorst.addEventListener('click', function () { show('worst'); });
+    requestAnimationFrame(function () { show('chart'); draw(); detail(); trail(); });
+    if (root.ResizeObserver) new ResizeObserver(function () { if (tab === 'chart' && Math.floor(wrap.clientWidth) !== lastW) draw(); }).observe(wrap);
+    // What the page-level overview needs: the whole, its first level, and a way in.
+    box._flame = { name: top.name, total: top.total, unit: unit, fmt: fmt, kids: top.list.map(function (c) { return { name: c.name, total: c.total, kind: kindOf(c), node: c }; }), warm: warm, open: function (node) { select(node || top, !!node); box.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' }); } };
     return box;
+  }
+
+  /* All the flame charts of a page that share a unit, laid under each other on one scale: the layers. A row is one chart, cut
+     into its first level; the widths can be compared from row to row. Press a part to open that chart at that part. */
+  function layers(scope) {
+    var all = Array.prototype.slice.call(scope.querySelectorAll('.dg-flame')).filter(function (b) { return b._flame; }), byUnit = {};
+    all.forEach(function (b) { (byUnit[b._flame.unit] = byUnit[b._flame.unit] || []).push(b); });
+    Object.keys(byUnit).forEach(function (u) {
+      var set = byUnit[u]; if (set.length < 2 || set[0].previousElementSibling && /dg-flayers/.test(set[0].previousElementSibling.className)) return;
+      var max = Math.max.apply(null, set.map(function (b) { return b._flame.total; })), box = h('div', 'dg dg-flayers');
+      box.appendChild(h('div', 'dg-title', 'All ' + set.length + ' side by side, on one scale'));
+      set.forEach(function (b) {
+        var f = b._flame, row = h('div', 'ly'), lab = h('button', 'lab'), track = h('div', 't');
+        lab.type = 'button'; lab.appendChild(h('b', null, f.name)); lab.appendChild(h('span', null, f.fmt(f.total))); lab.addEventListener('click', function () { f.open(null); });
+        f.kids.forEach(function (c) {
+          var w = c.total / max * 100; if (w < 0.4) return;
+          var seg = h('button', 'fl-' + c.kind, w > 9 ? c.name : ''); seg.type = 'button'; seg.title = c.name + ' · ' + f.fmt(c.total); seg.setAttribute('aria-label', f.name + ': ' + c.name + ', ' + f.fmt(c.total));
+          seg.style.width = w + '%'; if (c.kind === 'e') seg.style.background = f.warm(c.name);
+          seg.addEventListener('click', function () { f.open(c.node); }); track.appendChild(seg);
+        });
+        row.appendChild(lab); row.appendChild(track); box.appendChild(row);
+      });
+      // It goes above the heading of the first chart, so the page reads: all of them, then each one.
+      var head = set[0], p = set[0]; for (var k = 0; k < 4 && p.previousElementSibling; k++) { p = p.previousElementSibling; if (/^H[23]$/.test(p.tagName)) { head = p; break; } }
+      head.parentNode.insertBefore(box, head);
+    });
   }
 
   /* ---------- Markdown code blocks ---------- */
@@ -524,6 +625,7 @@
   function enhance(scope, opts) {
     var done = compares(scope);
     Array.prototype.slice.call(scope.querySelectorAll('pre > code')).forEach(function (c) { if (fromBlock(c, opts)) done++; });
+    layers(scope);
     return done;
   }
 
