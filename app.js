@@ -300,12 +300,20 @@
         // "Later" sends a decision to the end of the line; it comes back after everything else has had its turn.
         var laterAt = function (i) { return needLater.indexOf(answerKey(mine[i])); };
         dec = dec.filter(function (i) { return laterAt(i) < 0; }).concat(dec.filter(function (i) { return laterAt(i) >= 0; }).sort(function (a, b) { return laterAt(a) - laterAt(b); }));
-        var looks = ix.filter(function (i) { return kindOf_(i) === 'look'; }), mach = ix.filter(function (i) { return /^(approve|say|hands)$/.test(kindOf_(i)); });
+        var looks = ix.filter(function (i) { return kindOf_(i) === 'look'; }), alerts = ix.filter(function (i) { return mine[i].blocks; }), mach = ix.filter(function (i) { return /^(approve|say|hands)$/.test(kindOf_(i)) && !mine[i].blocks; });
         var cur = dec.filter(function (i) { return answerKey(mine[i]) === needFocus; })[0]; if (cur === undefined) cur = dec[0];
         var qOf = function (t) { return t.asked ? t.title : askText(t).replace(/^by hand:\s*/i, '').replace(SAY, ''); };
-        if ($('todayline')) { var bld = all.filter(function (t) { return t.status === 'doing'; }).length, n = dec.length + looks.length; $('todayline').textContent = (n ? (n === 1 ? 'One decision waits for you' : n + ' decisions wait for you') : 'No decision is waiting for you') + (bld ? ', and ' + bld + ' ' + (bld === 1 ? 'task is' : 'tasks are') + ' being built.' : '.'); }
-        $('needs').innerHTML = '<div class="bar flush"><h2>Needs you</h2><span class="big' + (dec.length ? ' on' : '') + '">' + dec.length + '</span><span class="note">to decide' + (mach.length ? ', ' + mach.length + ' at a machine' : '') + (raw.length ? ', ' + raw.length + ' not ready' : '') + '</span><span class="sp"></span>' + more + '</div>' +
+        if ($('todayline')) { var bld = all.filter(function (t) { return t.status === 'doing'; }).length, n = dec.length + looks.length; $('todayline').textContent = (alerts.length ? 'Work is stopped until you do ' + (alerts.length === 1 ? 'one thing' : alerts.length + ' things') + ' at a machine. ' : '') + (n ? (n === 1 ? 'One decision waits for you' : n + ' decisions wait for you') : 'No decision is waiting for you') + (bld ? ', and ' + bld + ' ' + (bld === 1 ? 'task is' : 'tasks are') + ' being built.' : '.'); }
+        $('needs').innerHTML = '<div class="bar flush"><h2>Needs you</h2><span class="big' + (dec.length || alerts.length ? ' on' : '') + '">' + (dec.length + alerts.length) + '</span><span class="note">' + (alerts.length ? alerts.length + ' stopping work, ' + dec.length + ' ' : '') + 'to decide' + (mach.length ? ', ' + mach.length + ' at a machine' : '') + (raw.length ? ', ' + raw.length + ' not ready' : '') + '</span><span class="sp"></span>' + more + '</div>' +
           '<p class="nsend" id="nsend" role="status"></p>' +
+          // What work is waiting on comes first, with whatever is to be typed ready to copy. It leaves when PLAN takes the line out of the list.
+          alerts.map(function (i, k) {
+            var t = mine[i], txt = String(t.more || ''), cmd = /`([^`]{4,400})`/.exec(txt), sayIt = /["“]([^"”]{8,600})["”]/.exec(txt), tab = /in the (BUILD|PLAN) tab/i.exec(t.title + ' ' + txt);
+            var plain = txt.replace(/\*\*/g, '').replace(/`/g, '').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/\s*\((PLAN|BUILD)[^)]*\)\s*$/, '');
+            return '<div class="nline alert"><span class="nk">Work is waiting on this</span><b>' + esc(t.title) + '</b><span class="s">' + esc(plain.length > 420 ? plain.slice(0, 400).replace(/\s\S*$/, '') + '…' : plain) + '</span>' +
+              (cmd ? '<div class="ncmd"><code id="na-c' + k + '">' + esc(cmd[1]) + '</code><button class="btn q" data-copy="na-c' + k + '">Copy</button></div><span class="s">In a plain Terminal.</span>' : '') +
+              (sayIt && tab ? '<div class="ncmd"><code id="na-s' + k + '">' + esc(sayIt[1]) + '</code><button class="btn q" data-copy="na-s' + k + '">Copy</button></div><span class="s">Paste it in the ' + (tab[1].toUpperCase() === 'BUILD' ? 'Build' : 'Plan') + ' tab.</span>' : '') + '</div>';
+          }).join('') +
           (function () {
             var ap = ix.filter(function (i) { return kindOf_(i) === 'approve'; }); if (!ap.length) return '';
             var own = 'cd ~/p4/eugenio-edit && ~/Git/Ix/tools/station/p4/approve.sh ' + ap.map(function (i) { return askKind(mine[i]).shelf + ' ' + briefId(mine[i]); }).join(' ');
@@ -873,9 +881,13 @@
     var open = /\n## Open\n([\s\S]*?)(\n## |$)/.exec(body || ''), out = [];
     if (!open) return out;
     open[1].split('\n').forEach(function (l, n) {
-      var m = /^- (hands|question):\s*\*\*(.+?)\*\*\s*(.*)$/.exec(l); if (!m) return;
+      var m = /^- (hands|question|blocks):\s*\*\*(.+?)\*\*\s*(.*)$/.exec(l); if (!m) return;
       var title = m[2].replace(/:\s*$/, '').trim();
-      out.push({ id: 'asked', asked: m[1], title: title, more: m[3].trim(), status: 'waiting', waiting_on: 'Eugenio: ' + title, fields: {} });
+      /* "blocks:" is a hands line that work is waiting on (Eugenio, 28 Dec 2026: a command to free space sat folded under
+         "At a machine" and builds would not have run without it). It is shown as an alert at the top of "Needs you".
+         A hands line about freeing disk space counts as one even if PLAN forgot the word. */
+      var blocks = m[1] === 'blocks' || (m[1] === 'hands' && /\b\d+\s?GB\b/.test(l) && /\b(delete|free|clean|go from|remove)\b/i.test(l));
+      out.push({ id: 'asked', asked: m[1] === 'blocks' ? 'hands' : m[1], blocks: blocks, title: title, more: m[3].trim(), status: 'waiting', waiting_on: 'Eugenio: ' + title, fields: {} });
     });
     return out;
   }
