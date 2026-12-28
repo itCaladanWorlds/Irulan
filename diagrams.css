@@ -104,14 +104,14 @@ a.dg-node:hover{border-color:var(--accent);box-shadow:var(--shadow-2);text-decor
 .dg-flcrumb button.on{color:var(--ink);font-weight:600;cursor:default}
 .dg-flcrumb i{color:var(--muted);font-style:normal}
 .dg-flbody{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
-@media(min-width:980px){.dg-flbody{grid-template-columns:minmax(0,1fr) 300px;align-items:start}}
+@media(min-width:640px){.dg-flpanel{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4px 28px;align-items:start}.dg-flpanel .b h5:first-child{margin-top:0}}
 .dg-flmain{min-width:0}
 .dg-flwrap{width:100%;overflow:hidden;border-radius:var(--r-sm);padding:6px 0 0}
 .dg-flwrap svg{display:block}
 .dg-flame .fl{cursor:pointer;outline:none}
 .dg-flame .fl rect{stroke:none}
 .dg-flame .fl .cap{fill:var(--muted)}
-.dg-flame .fl text{font:500 11px var(--font);fill:#1d1208;pointer-events:none}.dg-flame .fl-w text{fill:var(--ink)}
+.dg-flame .fl text{font:500 12px var(--font);fill:#1d1208;pointer-events:none}.dg-flame .fl-w text{fill:var(--ink)}
 .dg-flame .fl-x rect{fill:#4d9df5}
 .dg-flame .fl-w rect{fill:var(--s0);fill-opacity:.3}
 .dg-flame .fl-anc rect{fill:var(--tint)}.dg-flame .fl-anc text{fill:var(--muted)}

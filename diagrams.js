@@ -367,7 +367,7 @@
     leg.appendChild(h('span', 'hint', 'Press a block to read it. Press it again to look inside.'));
     main.appendChild(wrap); main.appendChild(worst); main.appendChild(leg); body.appendChild(main); body.appendChild(panel);
     box.appendChild(bar); box.appendChild(crumb); box.appendChild(body);
-    var START = 5, zoom = top, pick = top, q = '', levels = START, tab = 'chart', noWait = true, ROW = 19, lastW = 0, deepest = 0;
+    var START = 6, zoom = top, pick = top, q = '', levels = START, tab = 'chart', noWait = true, ROW = 22, lastW = 0, deepest = 0;
     (function d(n, k) { if (k > deepest) deepest = k; n.list.forEach(function (c) { d(c, k + 1); }); })(top, 0);
     if (deepest < START) lev.hidden = true;
     // The classic flame colours: every name gets its own warm tone between red and yellow, always the same one for the same name.
@@ -396,29 +396,32 @@
       return box2;
     }
     function detail() {
-      var n = pick || zoom, k = kindOf(n), b = byName[n.name]; panel.textContent = '';
-      var head = h('div', 'dg-flhead'); head.appendChild(h('span', 'chip fl-' + k, n === top && opts.root ? 'The whole' : KIND[k])); panel.appendChild(head);
-      panel.appendChild(h('h4', null, n.name)); var sy = sayOf(n.name); if (sy) panel.appendChild(h('p', 'say', 'In plain words: ' + sy + '.'));
+      var n = pick || zoom, k = kindOf(n), b = byName[n.name]; panel.textContent = ''; var A = h('div', 'a'), B = h('div', 'b'); panel.appendChild(A); panel.appendChild(B);
+      var head = h('div', 'dg-flhead'); head.appendChild(h('span', 'chip fl-' + k, n === top && opts.root ? 'The whole' : KIND[k])); A.appendChild(head);
+      A.appendChild(h('h4', null, n.name)); var sy = sayOf(n.name); if (sy) A.appendChild(h('p', 'say', 'In plain words: ' + sy + '.'));
       var dl = h('dl'); stat(dl, 'Takes', fmt(n.total)); stat(dl, 'Of the whole', pct(n.total, top.total));
-      if (n.up) stat(dl, 'Of what holds it', pct(n.total, n.up.total));
+      // In a chart of several threads the share that reads best is the share of its own thread.
+      var lane = n; while (lane.up && lane.up !== top) lane = lane.up;
+      if (opts.root && top.list.length > 1 && lane !== n && lane.up === top) stat(dl, 'Of the ' + short(lane.name, 18).toLowerCase(), pct(n.total, lane.total));
+      if (n.up && n.up !== lane) stat(dl, 'Of what holds it', pct(n.total, n.up.total));
       if (n.list.length && n.self / top.total >= 0.0005) stat(dl, 'Its own work', fmt(n.self));
       if (b && b.places.length > 1) stat(dl, 'All ' + b.places.length + ' places', fmt(b.places.reduce(function (a, x) { return a + x.total; }, 0)));
-      panel.appendChild(dl);
+      A.appendChild(dl);
       var act = h('div', 'dg-flact');
       if (n.list.length && n !== zoom) { var zi = h('button', 'dg-flbtn pri', 'Look inside'); zi.type = 'button'; zi.addEventListener('click', function () { select(n, true); }); act.appendChild(zi); }
       if (zoom !== top) { var up = h('button', 'dg-flbtn', 'Up one level'); up.type = 'button'; up.addEventListener('click', function () { select(zoom.up || top, true); }); act.appendChild(up); }
       if (b && b.places.length > 1) { var ev = h('button', 'dg-flbtn', 'Mark all ' + b.places.length); ev.type = 'button'; ev.addEventListener('click', function () { find.value = q = n.name; draw(); }); act.appendChild(ev); }
-      if (act.childNodes.length) panel.appendChild(act);
+      if (act.childNodes.length) A.appendChild(act);
       if (n.up) {
-        panel.appendChild(h('h5', null, 'Called from')); var pth = h('div', 'dg-flpath'), chain = []; for (var a = n.up; a; a = a.up) chain.unshift(a);
+        A.appendChild(h('h5', null, 'Called from')); var pth = h('div', 'dg-flpath'), chain = []; for (var a = n.up; a; a = a.up) chain.unshift(a);
         chain.forEach(function (c) { var pb = h('button', null, short(c.name, 44)); pb.type = 'button'; pb.title = c.name; pb.addEventListener('click', function () { select(c, false); }); pth.appendChild(pb); });
-        panel.appendChild(pth);
+        A.appendChild(pth);
       }
       if (n.list.length) {
-        panel.appendChild(h('h5', null, 'Inside it, largest first'));
-        panel.appendChild(rowsOf(n.list.map(function (c) { return { name: c.name, v: c.total, kind: kindOf(c), node: c, say: sayOf(c.name) }; }), n.total, function (r) { select(r.node, false); }, 8));
-        if (n.list.length > 8) panel.appendChild(h('p', 'note', 'and ' + (n.list.length - 8) + ' smaller ones'));
-      } else panel.appendChild(h('p', 'note', 'Nothing is measured inside this one.'));
+        B.appendChild(h('h5', null, 'Inside it, largest first'));
+        B.appendChild(rowsOf(n.list.map(function (c) { return { name: c.name, v: c.total, kind: kindOf(c), node: c, say: sayOf(c.name) }; }), n.total, function (r) { select(r.node, false); }, 8));
+        if (n.list.length > 8) B.appendChild(h('p', 'note', 'and ' + (n.list.length - 8) + ' smaller ones'));
+      } else B.appendChild(h('p', 'note', 'Nothing is measured inside this one.'));
     }
     function drawWorst() {
       worst.textContent = '';
@@ -443,8 +446,8 @@
         g.appendChild(r);
         // A block with more levels above it than are shown wears a small cap: there is more inside.
         if (more && w > 5) g.appendChild(sv('rect', { 'class': 'cap', x: (x + 1).toFixed(1), y: y - 3.5, width: Math.max(1, w - 2.8).toFixed(1), height: 2, rx: 1 }));
-        var room = Math.floor((w - 7) / 6);
-        if (room >= 3) { var t = sv('text', { x: (x + 4).toFixed(1), y: y + 13 }); t.textContent = n.name.length <= room ? n.name : n.name.slice(0, room - 1) + '…'; g.appendChild(t); }
+        var room = Math.floor((w - 7) / 6.6);
+        if (room >= 3) { var t = sv('text', { x: (x + 4).toFixed(1), y: y + 15 }); t.textContent = n.name.length <= room ? n.name : n.name.slice(0, room - 1) + '…'; g.appendChild(t); }
         var tt = sv('title', {}); tt.textContent = n.name + ' · ' + fmt(n.total) + ' · ' + pct(n.total, top.total); g.appendChild(tt);
         if (w >= 18) { g.setAttribute('tabindex', '0'); g.setAttribute('role', 'button'); g.setAttribute('aria-label', n.name + ', ' + fmt(n.total)); }
         var go = function () { select(n, n === pick); };
