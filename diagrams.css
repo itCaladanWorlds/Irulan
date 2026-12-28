@@ -86,3 +86,27 @@ a.dg-node:hover{border-color:var(--accent);box-shadow:var(--shadow-2);text-decor
 .dg-cmpnotes{margin-top:8px;font-size:13px;color:var(--ink2)}.dg-cmpnotes>*{display:block;margin-top:4px;overflow-wrap:anywhere}.dg-cmpnotes>.dg-src{display:flex}
 .dg-cmpsrc{font-size:12px;color:var(--muted)}.dg-cmpsrc summary{cursor:pointer;padding:6px 0}.dg-cmpsrc>div{margin-bottom:8px}
 .dg-cmpwarn{margin-top:8px;font-size:13px;font-weight:600}
+
+/* flame chart */
+.dg-flame .dg-flbar{display:flex;align-items:center;gap:10px;margin:0 0 8px;flex-wrap:wrap}
+.dg-flame .dg-flbar .sp{flex:1}
+.dg-flame input[type=search]{height:32px;width:170px;max-width:60%;padding:0 10px;border:1px solid var(--line-strong);border-radius:var(--r-sm);background:var(--surface);color:var(--ink);font:500 13px var(--font)}
+.dg-flfound{font-size:12px;color:var(--muted)}
+.dg-flbtn{height:32px;padding:0 12px;border:1px solid var(--line-strong);border-radius:var(--r-sm);background:var(--surface);color:var(--ink);font:600 12px var(--font);cursor:pointer}
+.dg-flwrap{width:100%;overflow:hidden;border-radius:var(--r-sm)}
+.dg-flwrap svg{display:block}
+.dg-flame .fl{cursor:pointer;outline:none}
+.dg-flame .fl rect{stroke:var(--surface);stroke-width:.6}
+.dg-flame .fl text{font:500 11.5px var(--font);fill:var(--ink);pointer-events:none}
+.dg-flame .fl-e rect{fill:var(--s2);fill-opacity:.42}.dg-flame .fl-e.alt rect{fill-opacity:.3}
+.dg-flame .fl-x rect{fill:var(--accent);fill-opacity:.55}.dg-flame .fl-x.alt rect{fill-opacity:.42}
+.dg-flame .fl-w rect{fill:var(--s0);fill-opacity:.3}.dg-flame .fl-w.alt rect{fill-opacity:.22}
+.dg-flame .fl-anc rect{fill:var(--tint)}.dg-flame .fl-anc text{fill:var(--muted)}
+.dg-flame .fl:hover rect,.dg-flame .fl:focus-visible rect,.dg-flame .fl.on rect{stroke:var(--ink);stroke-width:1.4}
+.dg-flame .fl.hit rect{fill:var(--s5);fill-opacity:.7}
+.dg-flinfo{min-height:38px;margin:8px 0 2px;font-size:13px;color:var(--ink2);display:flex;flex-wrap:wrap;gap:2px 10px;align-items:baseline}
+.dg-flinfo b{color:var(--ink);font-weight:600;overflow-wrap:anywhere}
+.dg-flleg{display:flex;gap:16px;font-size:12px;color:var(--muted);margin-top:4px}
+.dg-flleg span{display:inline-flex;align-items:center;gap:6px}
+.dg-flleg i{width:10px;height:10px;border-radius:2px;display:inline-block}
+.dg-flleg .fl-e{background:var(--s2);opacity:.55}.dg-flleg .fl-x{background:var(--accent);opacity:.7}.dg-flleg .fl-w{background:var(--s0);opacity:.45}

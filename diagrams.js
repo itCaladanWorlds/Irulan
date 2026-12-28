@@ -15,6 +15,17 @@
    Row = Title | note | who | link.   who: you, agent, gate, passed, doing, later (or empty).
    Options (own line, before or after rows): title:, loop:.
 
+   ```flame
+   title: Graphics chip, one picture
+   unit: ms
+   root: Graphics chip
+   Frame;SceneRender;PostProcessing 0.276
+   Frame;SceneRender;PostProcessing;TemporalSuperResolution 2.44
+   ```
+   A flame chart from folded stacks, the format every profiler can write: callers left to right, separated by ";", then the time
+   spent in the last one ITSELF (not in what it calls). Width is time. Names with wait, sleep, idle or stall are drawn as waiting;
+   names that match `ours:` (a regular expression, default Ix classes) as our code. Up to 6,000 rows.
+
    ```bars
    title: Ideal days per step
    unit: days
@@ -60,7 +71,7 @@
   function anime() { return root.anime && !reduce ? root.anime : null; }
 
   /* ---------- parsing ---------- */
-  var OPTIONS = { flow: ['title', 'loop', 'id', 'source'], bars: ['title', 'unit', 'max', 'id', 'source'], plot: ['title', 'x', 'y', 'series', 'dashed', 'mark', 'target', 'group', 'height', 'id', 'source'] };
+  var OPTIONS = { flow: ['title', 'loop', 'id', 'source'], bars: ['title', 'unit', 'max', 'id', 'source'], plot: ['title', 'x', 'y', 'series', 'dashed', 'mark', 'target', 'group', 'height', 'id', 'source'], flame: ['title', 'unit', 'root', 'ours', 'id', 'source'] };
   var MULTI = { mark: 1, target: 1 };
   function parse(kind, src) {
     var opts = {}, rows = [];
@@ -309,9 +320,82 @@
     return box;
   }
 
+  /* ---------- flame: where the time goes, as a flame chart ----------
+     Rows are folded stacks, the format every profiler can write: "outer;inner;innermost 1.25" is the time spent in innermost
+     itself (not in what it calls), reached by that path. Width is time; a row is one level of calls, the caller above.
+     Press a block to make it the whole width, press it again to go back up; Find marks every block whose name matches. */
+  var SVGNS = 'http://www.w3.org/2000/svg';
+  function sv(tag, attrs) { var e = document.createElementNS(SVGNS, tag); for (var k in attrs) e.setAttribute(k, attrs[k]); return e; }
+  var FL_WAIT = /wait|sleep|idle|stall/i, FL_WAKE = /signal|unpark|wake/i;
+  function flame(box, stacks, opts) {
+    opts = opts || {};
+    var unit = opts.unit || '', ours = null; try { ours = new RegExp(opts.ours || '^[UAFSE]?Ix[A-Z_]', ''); } catch (e) { ours = /^[UAFSE]?Ix[A-Z_]/; }
+    var top = { name: opts.root || 'All', kids: {}, list: [], self: 0, total: 0, up: null, depth: 0 };
+    stacks.forEach(function (st) {
+      var n = top; st[0].forEach(function (name) { name = name.trim(); if (!name) return; var c = n.kids[name]; if (!c) { c = n.kids[name] = { name: name, kids: {}, list: [], self: 0, total: 0, up: n, depth: n.depth + 1 }; n.list.push(c); } n = c; });
+      n.self += st[1];
+    });
+    (function sum(n) { n.total = n.self; n.list.forEach(function (c) { n.total += sum(c); }); n.list.sort(function (a, b) { return b.total - a.total; }); return n.total; })(top);
+    // One real root: a chart whose stacks all begin with the same name starts there.
+    if (!opts.root && top.list.length === 1 && !top.self) { top = top.list[0]; top.up = null; (function lift(n, d) { n.depth = d; n.list.forEach(function (c) { lift(c, d + 1); }); })(top, 0); }
+    var fmt = function (v) { return (v >= 100 ? v.toFixed(0) : v >= 10 ? v.toFixed(1) : v >= 1 ? v.toFixed(2) : v >= 0.01 ? v.toFixed(3) : v.toPrecision(2)) + (unit ? ' ' + unit : ''); };
+    var pct = function (a, b) { var p = b ? a / b * 100 : 0; return (p >= 10 ? p.toFixed(0) : p >= 1 ? p.toFixed(1) : p.toFixed(2)) + ' %'; };
+    var kindOf = function (n) { return FL_WAIT.test(n.name) && !FL_WAKE.test(n.name) ? 'w' : ours.test(n.name) ? 'x' : 'e'; };
+    box.className = 'dg dg-flame'; box.textContent = '';
+    if (opts.title) box.appendChild(h('div', 'dg-title', opts.title));
+    var bar = h('div', 'dg-flbar'), find = h('input'), back = h('button', 'dg-flbtn', 'Whole chart'), found = h('span', 'dg-flfound');
+    find.type = 'search'; find.placeholder = 'Find a name'; find.setAttribute('aria-label', 'Find a name in this chart'); back.type = 'button'; back.hidden = true;
+    bar.appendChild(find); bar.appendChild(found); bar.appendChild(h('span', 'sp')); bar.appendChild(back);
+    var leg = h('div', 'dg-flleg'); [['e', 'Work'], ['x', 'Our code'], ['w', 'Waiting']].forEach(function (x) { var sp = h('span'); sp.appendChild(h('i', 'fl-' + x[0])); sp.appendChild(document.createTextNode(x[1])); leg.appendChild(sp); });
+    var wrap = h('div', 'dg-flwrap'), info = h('div', 'dg-flinfo'); info.setAttribute('aria-live', 'polite');
+    box.appendChild(bar); box.appendChild(wrap); box.appendChild(info); box.appendChild(leg);
+    var zoom = top, pick = null, q = '', ROW = 24, lastW = 0;
+    function say(n) {
+      n = n || pick || zoom; info.textContent = '';
+      info.appendChild(h('b', null, n.name));
+      var bits = [fmt(n.total), pct(n.total, top.total) + ' of the whole'];
+      if (n.up) bits.push(pct(n.total, n.up.total) + ' of ' + (n.up.name.length > 34 ? n.up.name.slice(0, 32) + '…' : n.up.name));
+      if (n.list.length && n.self / top.total >= 0.0005) bits.push('itself ' + fmt(n.self));
+      info.appendChild(h('span', null, bits.join(' · ')));
+    }
+    function draw() {
+      var W = Math.floor(wrap.clientWidth); if (!W) return; lastW = W;
+      var path = []; for (var a = zoom.up; a; a = a.up) path.unshift(a);
+      var deep = 0; (function d(n, k) { if (n.total / zoom.total * W < 1.2) return; if (k > deep) deep = k; n.list.forEach(function (c) { d(c, k + 1); }); })(zoom, 0);
+      var rows = path.length + deep + 1, svg = sv('svg', { viewBox: '0 0 ' + W + ' ' + rows * ROW, width: W, height: rows * ROW, role: 'img', 'aria-label': (opts.title || 'Flame chart') + ': ' + zoom.name + ' ' + fmt(zoom.total) + (zoom.list.length ? '; largest inside: ' + zoom.list.slice(0, 3).map(function (c) { return c.name + ' ' + fmt(c.total); }).join(', ') : '') });
+      var re = null; if (q) { try { re = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i'); } catch (e) { re = null; } }
+      var hitSum = 0;
+      function block(n, x, w, row, cls) {
+        var g = sv('g', { 'class': 'fl ' + cls + (re && re.test(n.name) ? ' hit' : '') + (n === pick ? ' on' : '') });
+        g.appendChild(sv('rect', { x: x.toFixed(1), y: row * ROW, width: Math.max(0.6, w - 1).toFixed(1), height: ROW - 2, rx: 2 }));
+        var room = Math.floor((w - 8) / 6.3);
+        if (room >= 3) { var t = sv('text', { x: (x + 4).toFixed(1), y: row * ROW + 15 }); t.textContent = n.name.length <= room ? n.name : n.name.slice(0, room - 1) + '…'; g.appendChild(t); }
+        var tt = sv('title', {}); tt.textContent = n.name + ' · ' + fmt(n.total) + ' · ' + pct(n.total, top.total); g.appendChild(tt);
+        if (w >= 18) { g.setAttribute('tabindex', '0'); g.setAttribute('role', 'button'); g.setAttribute('aria-label', n.name + ', ' + fmt(n.total)); }
+        var go = function () { pick = n; if (n.list.length || n !== zoom) zoom = (n === zoom && n.up) ? n.up : (n.list.length ? n : zoom); back.hidden = zoom === top; draw(); say(n); };
+        g.addEventListener('click', go); g.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
+        g.addEventListener('mouseenter', function () { say(n); }); g.addEventListener('mouseleave', function () { say(); });
+        svg.appendChild(g);
+      }
+      path.forEach(function (n, i) { block(n, 0, W, i, 'fl-anc'); });
+      (function lay(n, x, w, row) {
+        block(n, x, w, row, 'fl-' + kindOf(n) + (n.depth % 2 ? ' alt' : ''));
+        if (re && re.test(n.name)) { var inside = false; for (var u = n.up; u && u !== zoom.up; u = u.up) if (re.test(u.name)) inside = true; if (!inside) hitSum += n.total; }
+        var cx = x; n.list.forEach(function (c) { var cw = c.total / n.total * w; if (cw >= 1.2) lay(c, cx, cw, row + 1); cx += cw; });
+      })(zoom, 0, W, path.length);
+      wrap.textContent = ''; wrap.appendChild(svg);
+      found.textContent = re ? (hitSum ? fmt(hitSum) + ', ' + pct(hitSum, zoom.total) + ' of what is shown' : 'not in what is shown') : '';
+    }
+    find.addEventListener('input', function () { q = find.value.trim(); draw(); });
+    back.addEventListener('click', function () { zoom = top; pick = null; back.hidden = true; draw(); say(); });
+    requestAnimationFrame(function () { draw(); say(); });
+    if (root.ResizeObserver) new ResizeObserver(function () { if (Math.floor(wrap.clientWidth) !== lastW) draw(); }).observe(wrap);
+    return box;
+  }
+
   /* ---------- Markdown code blocks ---------- */
   function fromBlock(code, opts) {
-    var m = /(?:^|\s)language-(flow|bars|plot)(?:\s|$)/.exec(code.className || ''); if (!m) return false;
+    var m = /(?:^|\s)language-(flow|bars|plot|flame)(?:\s|$)/.exec(code.className || ''); if (!m) return false;
     var kind = m[1], src = parse(kind, code.textContent), box = h('div'), o = src.opts;
     if (kind === 'flow') {
       var nodes = src.rows.filter(function (r) { return r[0]; }).map(function (r) { return { title: r[0], note: r[1] || '', who: /^(you|agent|gate|passed|doing|later)$/.test(r[2] || '') ? r[2] : '', href: r[3] || '' }; });
@@ -327,6 +411,10 @@
       data.forEach(function (r) { xs.push(parseFloat(r[0])); for (var k = 0; k < n; k++) { var v = r[k + 1]; ys[k].push(v === undefined || v === '' ? NaN : parseFloat(v)); } });
       var decs = ys.map(function (col, k) { var d = 0; data.forEach(function (r) { var p = String(r[k + 1] || '').split('.')[1]; if (p && p.length > d) d = p.length; }); return Math.min(4, d); });
       plot(box, { names: names, x: xs, y: ys, dec: decs }, o);
+    } else if (kind === 'flame') {
+      var stacks = src.rows.map(function (r) { return /^(.*\S)\s+(\d+(?:\.\d+)?(?:e-?\d+)?)$/.exec(r.join('|')); }).filter(Boolean).slice(0, 6000).map(function (m) { return [m[1].split(';'), parseFloat(m[2])]; });
+      if (!stacks.length) return false;
+      flame(box, stacks, o);
     } else {
       var rows = src.rows.filter(function (r) { return r[0] && isFinite(parseFloat(r[1])); }).map(function (r) { return { label: r[0], value: r[1], note: r[2] || '', status: /^(passed|doing|later)$/.test(r[3] || '') ? r[3] : '' }; });
       if (!rows.length) return false;
@@ -434,5 +522,5 @@
     return done;
   }
 
-  root.Diagrams = { enhance: enhance, flow: flow, bars: bars, plot: plot, ring: ring, spark: spark, parse: parse };
+  root.Diagrams = { enhance: enhance, flow: flow, bars: bars, plot: plot, flame: flame, ring: ring, spark: spark, parse: parse };
 })(window);

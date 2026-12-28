@@ -832,6 +832,9 @@
         h += '<tr><td>' + esc(last.metric) + '</td><td>' + esc(last.machine) + '</td><td>' + esc(last.target) + '</td><td><strong>' + esc(last.value) + ' ' + esc(last.unit) + '</strong><div class="note">' + esc(last.date) + '</div></td><td><span class="pill ' + (ok === 'yes' || ok === 'no' ? ok : '') + '">' + ({ yes: 'Met', no: 'Missed' }[ok] || '?') + '</span></td><td class="note hist" data-v="' + esc(rows.slice(-8).map(function (r) { return r.value; }).join(',')) + '" data-t="' + esc(String(last.target || '').replace(/[^0-9.\-]/g, '')) + '">' + esc(rows.slice(-8).map(function (r) { return r.value; }).join(' → ')) + '</td><td>' + esc(last.brief) + '</td></tr>'; });
       h += '</tbody></table></div></div>';
     });
+    // Where the time goes: the speed pages of the plan (flame charts and their verdicts), newest first.
+    var speed = state.index.pages.filter(function (q) { return q.path.indexOf('docs/checks/speed/') === 0; }).sort(function (x, y) { return x.changed_at < y.changed_at ? 1 : -1; });
+    if (speed.length) h += '<h2 class="glab">Where the time goes</h2><div class="card rows mrows">' + speed.map(function (q) { return '<a href="' + link(q.path) + '"><i class="dot"></i><b>' + esc(q.title) + '</b><span class="note">' + esc(when(q.changed_at)) + '</span>' + (q.summary ? '<span class="s">' + esc(q.summary.length > 170 ? q.summary.slice(0, 168) + '…' : q.summary) + '</span>' : '') + '</a>'; }).join('') + '</div>';
     $('view').innerHTML = h;
     if (window.Diagrams) $('view').querySelectorAll('td.hist').forEach(function (td) { var sp = Diagrams.spark(td.getAttribute('data-v').split(','), parseFloat(td.getAttribute('data-t'))); if (sp) { td.textContent = ''; td.appendChild(sp); td.title = td.getAttribute('data-v').split(',').join(' → '); } });
   }
