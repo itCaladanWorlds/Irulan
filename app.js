@@ -215,7 +215,7 @@
     var u = state.user || '';
     h += '<div class="who"><i class="av">' + esc(u.charAt(0).toUpperCase()) + '</i><span title="' + esc(u) + '">' + esc((function (n) { return n.charAt(0).toUpperCase() + n.slice(1); })(u.split('@')[0])) + '</span><button id="out">Sign out</button></div>';
     $('rail').innerHTML = h;
-    looksBadge().then(function (n) { var el = $('looks-n'); if (el) { el.textContent = n || ''; el.className = n ? 'ln on' : 'ln'; } var t = $('looks-tn'); if (t) { t.textContent = n || ''; t.className = n ? 'ln on' : 'ln'; } });
+    paintLooksBadge();
     // On a phone the menu is a bar of four tabs at the bottom, like Mentat's; More lists the shelves, Benchmarks and sign-out.
     var tab = on === 'home' ? 'home' : on === 'steps' ? 'steps' : on === 'Wiki' ? 'wiki' : on === 'looks' ? 'looks' : 'more';
     var TABS = [['home', '#/', ICON.home, 'Today'], ['steps', '#/step', ICON.steps, 'Steps'], ['wiki', w.root ? link(w.root.path) : '#/menu', ICON.wiki, 'Wiki'], ['looks', '#/looks', ICON.looks, 'Looks<i id="looks-tn" class="ln"></i>'], ['more', '#/menu', ICON.more, 'More']];
@@ -741,7 +741,20 @@
         if (location.hash !== here || !$('reqs')) return;
         var recent = Date.now() - 15 * 60000, landed = false;
         rs.forEach(function (x) { if (open[x.id] && x.status === 'applied') landed = true; open[x.id] = /waiting|working|proposed|accepted/.test(x.status); });
-        if (landed) { return rpc('irulan_index').then(function (idx) { state.index = idx; route(); }); }
+        if (landed) { return rpc('irulan_index').then(function (idx) {
+          state.index = idx;
+          if (!$('lookans')) return route();
+          /* On a look, what landed is nearly always his own answer, and the page already shows it. Drawing the page again threw
+             him to the top with the pictures loading, so the page is read once more and drawn again only if more than the answer changed. */
+          return rpc('irulan_page', { path: p.path }).then(function (f) {
+            if (location.hash !== here) return;
+            if (!f || Looks.core(f.body) !== Looks.core(p.body)) return route();
+            p.body = f.body; p.changed_at = f.changed_at;
+            var st = Looks.stateOf(f.body); if ($('la-pill')) $('la-pill').innerHTML = lookPill(st); if ($('lh-pill')) $('lh-pill').innerHTML = lookPill(st); if ($('lh-note')) $('lh-note').textContent = LOOKHINT[st === 'waiting' ? 0 : 1];
+            if ($('la-done') && !$('la-done').hidden && $('la-msg')) { $('la-msg').textContent = 'Your answer is saved on the page.'; $('la-msg').className = 'note okmsg'; }
+            refresh();
+          });
+        }); }
         var show = rs.filter(function (x) { return open[x.id] || (x.status !== 'cancelled' && new Date(x.updated_at) > recent); });
         $('reqs').innerHTML = show.length ? '<div class="card rows reqs">' + show.map(row).join('') + '</div>' : '';
         $('reqs').querySelectorAll('[data-act]').forEach(function (b) { b.addEventListener('click', function () { act(b.getAttribute('data-act'), +b.getAttribute('data-id'), rs); }); });
@@ -1123,16 +1136,51 @@
   var LOOKSTATE = { waiting: ['doing', 'Waiting for you'], good: ['yes', 'Good'], base: ['yes', 'New base, more to do'], 'needs-work': ['no', 'Needs work'] };
   function lookList() { return state.index.pages.filter(function (p) { return Looks.isLook(p.path); }); }
   // Cached per page version: a republished page has a new changed_at, so it is read again.
-  /* An answer he just gave counts on his screen at once. It is kept here until the page comes back republished with it
-     (a new changed_at); then the page is the truth again and the note is dropped. */
-  function lookLocal() { try { return JSON.parse(localStorage.getItem('irulan.lookAnswered') || '{}') || {}; } catch (e) { return {}; } }
-  function lookLocalSet(path, rec) { try { var a = lookLocal(); if (rec) a[path] = rec; else delete a[path]; localStorage.setItem('irulan.lookAnswered', JSON.stringify(a)); } catch (e) {} }
-  function lookMine(path, changedAt) { var r = lookLocal()[path]; if (r && r.base !== changedAt) { lookLocalSet(path, null); return null; } return r || null; }
+  /* Look answers go through an outbox, like the answers in "Needs you" (28 Dec 2026). The tap writes the answer here and shows
+     it as given everywhere on this device. It leaves the outbox only when the page on the server carries its line. Until then it
+     is sent, checked and, if it did not arrive, sent again, also after the page was left, closed or the network dropped.
+     Before this, leaving the look within a second of the tap dropped the answer from the screen: the look came back as
+     "Waiting for you" and stayed so until a reload, although the answer was on its way. */
+  function lookBox() { try { return JSON.parse(localStorage.getItem('irulan.lookOutbox') || '[]') || []; } catch (e) { return []; } }
+  function lookBoxSet(a) { try { localStorage.setItem('irulan.lookOutbox', JSON.stringify(a)); } catch (e) {} }
+  function lookMine(path) { var b = lookBox().filter(function (x) { return x.path === path; }); return b.length ? b[b.length - 1] : null; }
+  function lookTell(it, kind, text) { try { document.dispatchEvent(new CustomEvent('irulan-look', { detail: { path: it.path, at: it.at, kind: kind, text: text || '' } })); } catch (e) {} }
+  var lookFlushing = false, lookTimer = 0, lookLost = [];
+  function flushLooks() {
+    clearTimeout(lookTimer);
+    if (lookFlushing) return; var box = lookBox(); if (!box.length) return;
+    lookFlushing = true;
+    var it = box[0], line = Looks.lineFor(it.verdict, it.note, it.who, new Date(it.at));
+    var same = function (x) { return x.path === it.path && x.at === it.at; };
+    var again = function (ms) { lookFlushing = false; lookTimer = setTimeout(flushLooks, ms); };
+    var out = function () { lookBoxSet(lookBox().filter(function (x) { return !same(x); })); lookFlushing = false; };
+    var flying = it.sentAt ? rpc('irulan_requests', { path: it.path, lim: 6 }).then(function (rs) { return (rs || []).some(function (x) { return /waiting|working|proposed|accepted/.test(x.status); }); }) : Promise.resolve(false);
+    flying.then(function (busy) {
+      return rpc('irulan_page', { path: it.path }).then(function (f) {
+        if (!f) { out(); return flushLooks(); }
+        if (f.body.indexOf(line) >= 0) {
+          // It is on the page. From here the page is the truth: read the list of pages again, forget what was kept of this look.
+          out(); Object.keys(lookCache).forEach(function (key) { if (key.indexOf(it.path + '@') === 0) delete lookCache[key]; });
+          return rpc('irulan_index').then(function (idx) { state.index = idx; }).catch(function () {}).then(function () {
+            lookTell(it, 'saved'); if (location.hash === '#/looks') looksView(); paintLooksBadge(); flushLooks();
+          });
+        }
+        if (busy || (it.sentAt && Date.now() - it.sentAt < 20000)) return again(4000);
+        if ((it.tries || 0) >= 4) { out(); lookLost.push(it.path); lookTell(it, 'lost', 'Your answer could not be saved after four tries. Please press it again.'); if (location.hash === '#/looks') looksView(); return flushLooks(); }
+        return rpc('irulan_request', { kind: 'edit', path: it.path, base_changed_at: f.changed_at, body: Looks.withAnswer(f.body, it.verdict, it.note, it.who, new Date(it.at)) }).then(function () {
+          lookBoxSet(lookBox().map(function (x) { if (same(x)) { x.sentAt = Date.now(); x.tries = (x.tries || 0) + 1; } return x; }));
+          lookTell(it, 'sent'); if (refreshNow) { try { refreshNow(); } catch (e) {} } again(4000);
+        });
+      });
+    }).catch(function (e) { lookTell(it, 'retry', 'Not sent yet (' + ((e && e.message) || 'no connection') + '). Your answer is kept and is tried again by itself.'); again(20000); });
+  }
+  window.addEventListener('online', flushLooks);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) flushLooks(); });
   function lookInfo(ip) {
     return lookInfoRaw(ip).then(function (x) {
-      var r = x && lookMine(x.path, x.changed_at); if (!r) return x;
+      var r = x && lookMine(x.path); if (!r) return x;
       var y = {}; Object.keys(x).forEach(function (k) { y[k] = x[k]; });
-      y.answer = r.state === 'good' ? 'good' : 'needs-work'; y.state = r.state; y.last = 'Just now, you: ' + r.label + (r.note ? '. ' + r.note : ''); return y;
+      y.answer = r.verdict === 'good' ? 'good' : 'needs-work'; y.state = r.verdict; y.last = 'Just now, you: ' + (r.verdict === 'good' ? 'Good' : r.verdict === 'base' ? Looks.BASE : 'Needs work') + (r.note ? '. ' + r.note : ''); return y;
     });
   }
   function lookInfoRaw(ip) {
@@ -1143,6 +1191,7 @@
         img: Looks.firstImage(p.body, function (src) { return resolve(p.path, src); }), last: (Looks.answers(p.body).slice(-1)[0] || '').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1') };
     }).catch(function () { delete lookCache[key]; return null; });
   }
+  function paintLooksBadge() { looksBadge().then(function (n) { var el = $('looks-n'); if (el) { el.textContent = n || ''; el.className = n ? 'ln on' : 'ln'; } var t = $('looks-tn'); if (t) { t.textContent = n || ''; t.className = n ? 'ln on' : 'ln'; } }); }
   function looksBadge() {
     var ps = lookList();
     if (!ps.length) return Promise.resolve(0);
@@ -1152,6 +1201,10 @@
   function looksView() {
     rail('looks'); document.title = 'Looks · Irulan'; $('acts').innerHTML = ''; $('view').className = '';
     $('view').innerHTML = '<h1>Looks</h1><p class="note">Pictures that need your eye. Open one, look at it, and press Good or Needs work. Your answer is saved on the page, with the time, and PLAN reads it there.</p><div id="looks-body"><p class="note">Loading…</p></div>';
+    // The list of pages is read again each time this view opens, so a look answered or republished elsewhere shows as it is now.
+    var sig = function (ix) { return ix.pages.filter(function (q) { return Looks.isLook(q.path); }).map(function (q) { return q.path + '@' + q.changed_at; }).join('|'); };
+    rpc('irulan_index').then(function (idx) { var ch = sig(idx) !== sig(state.index); state.index = idx; if (ch && location.hash === '#/looks') looksView(); }).catch(function () {});
+    flushLooks();
     var ps = lookList();
     if (!ps.length) { $('looks-body').innerHTML = '<div class="card"><p>Nothing here yet.</p><p class="note">PLAN puts anything you have to look at on a page under docs/looks/ with its pictures, and it shows up here with a number on the Looks tab.</p></div>'; return; }
     Promise.all(ps.map(lookInfo)).then(function (all) {
@@ -1165,15 +1218,18 @@
           (x.last ? '<div class="note la">' + esc(x.last) + '</div>' : '') + '</a>';
       };
       var read = all.filter(function (x) { return !x.asks; }), wait = all.filter(function (x) { return x.asks && x.answer === 'waiting'; }), done = all.filter(function (x) { return x.asks && x.answer !== 'waiting'; });
-      $('looks-body').innerHTML =
+      var lost = all.filter(function (x) { return lookLost.indexOf(x.path) >= 0 && x.answer === 'waiting'; });
+      $('looks-body').innerHTML = (lost.length ? '<p class="note err">Your answer to ' + lost.map(function (x) { return '“' + esc(x.title) + '”'; }).join(' and ') + ' could not be saved. Open it and answer again.</p>' : '') +
         '<h2>Waiting for you <span class="note">' + wait.length + '</span></h2>' + (wait.length ? '<div class="grid looks">' + wait.map(card).join('') + '</div>' : '<p class="note">Nothing is waiting for your eye.</p>') +
         (done.length ? '<h2>Answered <span class="note">' + done.length + '</span></h2><div class="grid looks">' + done.map(card).join('') + '</div>' : '') +
         (read.length ? '<h2>To read, no answer needed</h2><div class="card rows mrows">' + read.map(function (x) { return '<a href="' + link(x.path) + '"><i class="dot"></i><b>' + esc(x.title) + '</b>' + (x.desc ? '<span class="s">' + esc(x.desc) + '</span>' : '') + '</a>'; }).join('') + '</div>' : '');
       pics($('looks-body'));
     });
   }
+  var LOOKHINT = ['Look at the pictures, then answer at the bottom.', 'This one has its answer. You can change it at the bottom.'];
   function lookHint(p) {
-    var lm = lookMine(p.path, p.changed_at); return '<div class="lookhint">' + lookPill(lm ? lm.state : Looks.stateOf(p.body)) + '<span class="note">Look at the pictures, then answer at the bottom.</span><button class="btn q" id="la-jump">Answer ↓</button></div>';
+    var lm = lookMine(p.path), st = lm ? lm.verdict : Looks.stateOf(p.body), open = st === 'waiting';
+    return '<div class="lookhint"><span id="lh-pill">' + lookPill(st) + '</span><span class="note" id="lh-note">' + (open ? LOOKHINT[0] : LOOKHINT[1]) + '</span><button class="btn q" id="la-jump">' + (open ? 'Answer ↓' : 'The answer ↓') + '</button></div>';
   }
   /* Every picture on a look page gets a letter (A, B, C…), so that an answer can name the picture it means. A pair with a
      handle is one letter. Pressing a letter starts or extends the answer with "Picture A: ". */
@@ -1270,23 +1326,36 @@
     $('la-jump').addEventListener('click', function () { $('lookans').scrollIntoView({ behavior: 'smooth', block: 'center' }); });
     var ta = $('la-text');
     ta.addEventListener('input', function () { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight + 2, Math.round(window.innerHeight * 0.4)) + 'px'; if ($('la-msg').textContent) $('la-msg').textContent = ''; });
-    function msg(t, kind) { var m = $('la-msg'); m.textContent = t || ''; m.className = 'note' + (kind === 'bad' ? ' err' : kind === 'good' ? ' okmsg' : ''); }
-    function shown(done) { $('la-form').hidden = !!done; $('la-done').hidden = !done; }
-    function doneView(verdict, label, note) {
-      $('la-done').innerHTML = '<p class="ndone">You answered: <b>' + esc(label) + '</b>' + (note ? ', “' + esc(note) + '”' : '') + '. <button class="lnk" id="la-again">Change</button></p><p id="la-next"></p>';
-      $('la-pill').innerHTML = lookPill(verdict); shown(true);
+    var root = $('lookans'), live = function () { return root.isConnected; };
+    function msg(t, kind) { if (!live()) return; var m = $('la-msg'); m.textContent = t || ''; m.className = 'note' + (kind === 'bad' ? ' err' : kind === 'good' ? ' okmsg' : ''); }
+    function shown(done) { if (!live()) return; $('la-form').hidden = !!done; $('la-done').hidden = !done; }
+    var u0 = (state.user || '').split('@')[0], me = u0 ? u0.charAt(0).toUpperCase() + u0.slice(1) : 'Eugenio';
+    var LABEL = { good: 'Good', base: Looks.BASE, 'needs-work': 'Needs work' };
+    function doneView(verdict, label, note, who) {
+      $('la-done').innerHTML = '<p class="ndone">' + (who && who !== me ? esc(who) + ' answered' : 'You answered') + ': <b>' + esc(label) + '</b>' + (note ? ', “' + esc(note) + '”' : '') + '. <button class="lnk" id="la-again">Change</button></p><p id="la-next"></p>';
+      $('la-pill').innerHTML = lookPill(verdict); if ($('lh-pill')) $('lh-pill').innerHTML = lookPill(verdict); if ($('lh-note')) $('lh-note').textContent = LOOKHINT[1]; shown(true);
       $('la-again').addEventListener('click', function () { shown(false); msg(''); ta.focus(); });
     }
-    var mineNow = lookMine(p.path, p.changed_at);
-    if (mineNow) { doneView(mineNow.state, mineNow.label, mineNow.note); msg('Your answer is sent. PLAN is picking it up.', 'good'); setTimeout(nextLook, 0); }
+    var mineNow = lookMine(p.path);
+    if (mineNow) { doneView(mineNow.verdict, LABEL[mineNow.verdict], mineNow.note); msg('Saving your answer…'); setTimeout(nextLook, 0); flushLooks(); }
+    /* A look that already has its answer on the page shows that answer, with Change beside it, never the open question again.
+       Before 28 Dec 2026 the page was drawn again when the answer landed and showed the three buttons as if nothing had been said. */
+    else if (Looks.answerOf(p.body) !== 'waiting') { var st0 = Looks.stateOf(p.body), la = Looks.lastAnswer(p.body) || {}; doneView(st0, la.label || LOOKSTATE[st0][1], la.note || '', la.who); setTimeout(nextLook, 0); }
+    // What the outbox reports about this look, for as long as this panel is on the screen.
+    function heard(ev) {
+      if (!live()) { document.removeEventListener('irulan-look', heard); return; }
+      var d = ev.detail || {}; if (d.path !== p.path) return;
+      if (d.kind === 'saved') msg('Your answer is saved on the page.', 'good');
+      else if (d.kind === 'sent') msg('Your answer is sent.', 'good');
+      else if (d.kind === 'retry') msg(d.text);
+      else if (d.kind === 'lost') { shown(false); $('la-pill').innerHTML = lookPill(Looks.stateOf(p.body)); msg(d.text, 'bad'); }
+    }
+    document.addEventListener('irulan-look', heard);
     function send(verdict, note) {
-      var u = (state.user || '').split('@')[0], who = u ? u.charAt(0).toUpperCase() + u.slice(1) : 'Eugenio', label = verdict === 'good' ? 'Good' : verdict === 'base' ? Looks.BASE : 'Needs work';
-      doneView(verdict, label, note); msg('Saving your answer…');
-      lookLocalSet(p.path, { state: verdict, label: label, note: String(note || '').slice(0, 300), base: p.changed_at, at: Date.now() });
-      // Built on the page as it is right now, so a changed answer does not collide with the one before it.
-      rpc('irulan_page', { path: p.path }).then(function (fresh) { var f = fresh || p; return rpc('irulan_request', { kind: 'edit', path: p.path, base_changed_at: f.changed_at, body: Looks.withAnswer(f.body, verdict, note, who, new Date()) }); }).then(function () {
-        msg('Your answer is sent.', 'good'); if (refreshNow) refreshNow();
-      }).catch(function (e) { lookLocalSet(p.path, null); shown(false); $('la-pill').innerHTML = lookPill(Looks.stateOf(p.body)); msg('Your answer could not be sent (' + ((e && e.message) || 'no connection') + '). Press the button again.', 'bad'); });
+      // The tap counts at once. The answer goes into the outbox first and is sent from there; a changed answer takes the place of one not yet saved.
+      doneView(verdict, LABEL[verdict], note); msg('Saving your answer…');
+      lookBoxSet(lookBox().filter(function (x) { return x.path !== p.path; }).concat([{ path: p.path, verdict: verdict, note: String(note || '').slice(0, 800), who: me, at: Date.now(), tries: 0 }]));
+      flushLooks(); paintLooksBadge();
       nextLook();
     }
     function nextLook() {
@@ -1403,7 +1472,7 @@
       state.user = s.user && s.user.email;
       // When the person last opened Irulan here, so Home can show what changed since. One browser only; harmless if storage is off.
       try { state.seenBefore = localStorage.getItem('irulan.seen'); localStorage.setItem('irulan.seen', new Date().toISOString()); } catch (e) { state.seenBefore = null; }
-      rpc('irulan_index').then(function (idx) { state.index = idx; $('gate').hidden = true; $('app').hidden = false; route(); }).catch(function (e) {
+      rpc('irulan_index').then(function (idx) { state.index = idx; $('gate').hidden = true; $('app').hidden = false; route(); flushLooks(); }).catch(function (e) {
         if (e && (e.code === '42501' || /not allowed|permission denied/i.test(e.message || ''))) sb.auth.signOut().then(function () { showGate('This account cannot read the wiki.'); });
         else showGate('Could not load the wiki: ' + ((e && e.message) || e));
       });

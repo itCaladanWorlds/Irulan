@@ -43,3 +43,11 @@ answer: waiting
 ```
 
 The Good and Needs work buttons on a look page add a line under `## Your answer` and set `answer: good` or `answer: needs-work`, through the normal edit request, so the answer is saved in the plan file with the time. Anyone who changes the pictures after a Needs work sets `answer: waiting` again. `looks.js` holds the logic; `node looks.test.js` tests it.
+
+### Answers never depend on the page staying open
+
+An answer (a yes or no in "Needs you", a verdict on a look) is written to an outbox in the browser first and sent from there.
+It leaves the outbox only when the server holds it: for a look, when the page itself carries the answer's line. Until then it is
+checked and sent again, also after the page was left or closed. While it is in the outbox, this device shows it as given. Do not
+add a send that updates the screen first and has no outbox: that is how answers were lost on 27 Dec and looks "came back" on 28 Dec.
+A look that has its answer shows the answer with Change beside it, never the open question again.

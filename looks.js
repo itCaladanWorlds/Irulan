@@ -55,15 +55,21 @@
     return (nx < 0 ? rest : rest.slice(0, nx)).split('\n').filter(function (l) { return /^- /.test(l); }).map(function (l) { return l.slice(2); });
   }
 
+  // The line an answer leaves on the page. The same answer given at the same minute makes the same line, which is how the
+  // viewer knows that an answer it sent has really arrived.
+  function lineFor(verdict, note, who, now) {
+    var label = verdict === 'good' ? 'Good' : verdict === 'base' ? BASE : 'Needs work';
+    var n = String(note || '').replace(/\s+/g, ' ').replace(/^[#>\-*\s]+/, '').trim().slice(0, 800);
+    return '- ' + stamp(now) + ', ' + (String(who || 'Eugenio').replace(/[^\w .-]/g, '') || 'Eugenio') + ': ' + label + (n ? '. ' + n : '');
+  }
+
   // The page text with one more answer in it. verdict: 'good' or 'needs-work'.
   function withAnswer(body, verdict, note, who, now) {
     // 'base': he takes this draft as the new starting point and still wants changes. The page stays `answer: needs-work`,
     // which is what the plan's tools know; the line says "New base" so that PLAN builds on this draft and not on the one before.
     if (verdict !== 'good' && verdict !== 'needs-work' && verdict !== 'base') throw new Error('verdict must be good, base or needs-work');
-    var label = verdict === 'good' ? 'Good' : verdict === 'base' ? BASE : 'Needs work';
+    var line = lineFor(verdict, note, who, now);
     if (verdict === 'base') verdict = 'needs-work';
-    var n = String(note || '').replace(/\s+/g, ' ').replace(/^[#>\-*\s]+/, '').trim().slice(0, 800);
-    var line = '- ' + stamp(now) + ', ' + (String(who || 'Eugenio').replace(/[^\w .-]/g, '') || 'Eugenio') + ': ' + label + (n ? '. ' + n : '');
     var m = FRONT.exec(body), front, rest;
     if (m) {
       var set = false;
@@ -89,6 +95,15 @@
     return a === 'needs-work' && new RegExp(': ' + BASE + '(\\.|$)').test(last) ? 'base' : a;
   }
   // PLAN's advice on a look: front matter `recommends:`, or a line "**PLAN recommends:** ..." in the page.
+  // The newest answer in parts: who gave it, the button's word, and the note. null when the page has no answer line.
+  function lastAnswer(body) {
+    var l = answers(body).slice(-1)[0]; if (!l) return null;
+    var m = /^(?:\d{4}-\d\d-\d\d \d\d:\d\d UTC, )?([^:]{1,40}): ([\s\S]*)$/.exec(l), t = m ? m[2] : l;
+    var w = new RegExp('^(Good|' + BASE + '|Needs work)(?:\\.\\s*|$)').exec(t);
+    return { who: m ? m[1].trim() : '', label: w ? w[1] : '', note: (w ? t.slice(w[0].length) : t).trim() };
+  }
+  // The page without its answer (the answer: line and the "Your answer" section): two versions with the same core differ only in the answer.
+  function core(body) { return String(body || '').replace(/^answer:.*\n/m, '').replace(/\n## Your answer[ \t]*\n[\s\S]*?(?=\n## |$)/, '').replace(/\s+$/, ''); }
   function recommendOf(body) {
     var f = fieldOf(body, 'recommends'); if (f) return f;
     var m = /^[\s>*-]*\**PLAN recommends:?\**:?\s*(.+)$/mi.exec(String(body || '').replace(FRONT, ''));
@@ -99,6 +114,6 @@
     return m ? m[1].replace(/\*\*/g, '').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').trim() : '';
   }
 
-  root.Looks = { stateOf: stateOf, recommendOf: recommendOf, judgingOf: judgingOf, BASE: BASE, DIR: DIR, isLook: isLook, asks: asks, answerOf: answerOf, fieldOf: fieldOf, firstImage: firstImage, answers: answers, withAnswer: withAnswer, stamp: stamp };
+  root.Looks = { lineFor: lineFor, lastAnswer: lastAnswer, core: core, stateOf: stateOf, recommendOf: recommendOf, judgingOf: judgingOf, BASE: BASE, DIR: DIR, isLook: isLook, asks: asks, answerOf: answerOf, fieldOf: fieldOf, firstImage: firstImage, answers: answers, withAnswer: withAnswer, stamp: stamp };
   if (typeof module !== 'undefined' && module.exports) module.exports = root.Looks;
 })(typeof window !== 'undefined' ? window : globalThis);
