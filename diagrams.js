@@ -349,7 +349,9 @@
     var leg = h('div', 'dg-flleg'); [['e', 'Work'], ['x', 'Our code'], ['w', 'Waiting']].forEach(function (x) { var sp = h('span'); sp.appendChild(h('i', 'fl-' + x[0])); sp.appendChild(document.createTextNode(x[1])); leg.appendChild(sp); });
     var wrap = h('div', 'dg-flwrap'), info = h('div', 'dg-flinfo'); info.setAttribute('aria-live', 'polite');
     box.appendChild(bar); box.appendChild(wrap); box.appendChild(info); box.appendChild(leg);
-    var zoom = top, pick = null, q = '', ROW = 24, lastW = 0;
+    var zoom = top, pick = null, q = '', ROW = 19, lastW = 0;
+    // The classic flame colours: every name gets its own warm tone between red and yellow, always the same one for the same name.
+    function warm(name) { var x = 0; for (var i = 0; i < name.length; i++) x = (x * 31 + name.charCodeAt(i)) >>> 0; return 'hsl(' + (x % 52 + 2) + ' ' + (78 + (x >> 8) % 17) + '% ' + (52 + (x >> 16) % 10) + '%)'; }
     function say(n) {
       n = n || pick || zoom; info.textContent = '';
       info.appendChild(h('b', null, n.name));
@@ -361,16 +363,18 @@
     function draw() {
       var W = Math.floor(wrap.clientWidth); if (!W) return; lastW = W;
       var path = []; for (var a = zoom.up; a; a = a.up) path.unshift(a);
-      var deep = 0; (function d(n, k) { if (n.total / zoom.total * W < 1.2) return; if (k > deep) deep = k; n.list.forEach(function (c) { d(c, k + 1); }); })(zoom, 0);
+      var deep = 0; (function d(n, k) { if (n.total / zoom.total * W < 0.35) return; if (k > deep) deep = k; n.list.forEach(function (c) { d(c, k + 1); }); })(zoom, 0);
       var rows = path.length + deep + 1, svg = sv('svg', { viewBox: '0 0 ' + W + ' ' + rows * ROW, width: W, height: rows * ROW, role: 'img', 'aria-label': (opts.title || 'Flame chart') + ': ' + zoom.name + ' ' + fmt(zoom.total) + (zoom.list.length ? '; largest inside: ' + zoom.list.slice(0, 3).map(function (c) { return c.name + ' ' + fmt(c.total); }).join(', ') : '') });
       var re = null; if (q) { try { re = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i'); } catch (e) { re = null; } }
       var hitSum = 0;
       function block(n, x, w, row, cls) {
         var g = sv('g', { 'class': 'fl ' + cls + (re && re.test(n.name) ? ' hit' : '') + (n === pick ? ' on' : '') });
         var y = (rows - 1 - row) * ROW;   // the root is the bottom row and the calls rise from it, as flames do
-        g.appendChild(sv('rect', { x: x.toFixed(1), y: y, width: Math.max(0.6, w - 1).toFixed(1), height: ROW - 2, rx: 2 }));
-        var room = Math.floor((w - 8) / 6.3);
-        if (room >= 3) { var t = sv('text', { x: (x + 4).toFixed(1), y: y + 15 }); t.textContent = n.name.length <= room ? n.name : n.name.slice(0, room - 1) + '…'; g.appendChild(t); }
+        var r = sv('rect', { x: x.toFixed(1), y: y, width: Math.max(0.35, w - (w > 3 ? 0.8 : 0)).toFixed(2), height: ROW - 1.5, rx: w > 6 ? 2 : 0 });
+        if (/fl-e/.test(cls)) r.setAttribute('fill', warm(n.name));
+        g.appendChild(r);
+        var room = Math.floor((w - 7) / 6);
+        if (room >= 3) { var t = sv('text', { x: (x + 4).toFixed(1), y: y + 13 }); t.textContent = n.name.length <= room ? n.name : n.name.slice(0, room - 1) + '…'; g.appendChild(t); }
         var tt = sv('title', {}); tt.textContent = n.name + ' · ' + fmt(n.total) + ' · ' + pct(n.total, top.total); g.appendChild(tt);
         if (w >= 18) { g.setAttribute('tabindex', '0'); g.setAttribute('role', 'button'); g.setAttribute('aria-label', n.name + ', ' + fmt(n.total)); }
         var go = function () { pick = n; if (n.list.length || n !== zoom) zoom = (n === zoom && n.up) ? n.up : (n.list.length ? n : zoom); back.hidden = zoom === top; draw(); say(n); };
@@ -382,7 +386,7 @@
       (function lay(n, x, w, row) {
         block(n, x, w, row, 'fl-' + kindOf(n) + (n.depth % 2 ? ' alt' : ''));
         if (re && re.test(n.name)) { var inside = false; for (var u = n.up; u && u !== zoom.up; u = u.up) if (re.test(u.name)) inside = true; if (!inside) hitSum += n.total; }
-        var cx = x; n.list.forEach(function (c) { var cw = c.total / n.total * w; if (cw >= 1.2) lay(c, cx, cw, row + 1); cx += cw; });
+        var cx = x; n.list.forEach(function (c) { var cw = c.total / n.total * w; if (cw >= 0.35) lay(c, cx, cw, row + 1); cx += cw; });
       })(zoom, 0, W, path.length);
       wrap.textContent = ''; wrap.appendChild(svg);
       found.textContent = re ? (hitSum ? fmt(hitSum) + ', ' + pct(hitSum, zoom.total) + ' of what is shown' : 'not in what is shown') : '';
