@@ -199,6 +199,7 @@
       '<a class="it' + (on === 'home' ? ' on' : '') + '" href="#/">' + ico(ICON.home) + 'Today</a><a class="it' + (on === 'steps' ? ' on' : '') + '" href="#/step" title="Every task of each step: done, being built, still to do">' + ico(ICON.steps) + 'Steps</a>';
     // The wiki is one item, like Home and Steps, so the plan and reference shelves never move down as it grows; its chapters are listed on the wiki pages.
     h += '<a class="it' + (on === 'bench' ? ' on' : '') + '" href="#/bench">' + ico(ICON.bench) + 'Benchmarks</a>';
+    var fl = flamePage(); if (fl) h += '<a class="it' + (on === 'flame' ? ' on' : '') + '" href="' + link(fl.path) + '">' + ico(ICON.bench) + 'Flame charts</a>';
     h += '<a class="it' + (on === 'looks' ? ' on' : '') + '" href="#/looks" title="Pictures that need your eye: look, then press Good or Needs work">' + ico(ICON.looks) + 'Looks<span id="looks-n" class="ln"></span></a>';
     var w = wiki();
     if (w.root || w.chapters.length) h += '<a class="it' + (on === 'Wiki' ? ' on' : '') + '" href="' + (w.root ? link(w.root.path) : link(w.chapters[0].path)) + '" title="' + esc(NOTE.Wiki) + '">' + ico(ICON.wiki) + 'Wiki</a>';
@@ -608,7 +609,7 @@
     rpc('irulan_page', { path: path }).then(function (p) {
       if (!p) return missing();
       if (p.shelf === 'Wiki') return guide(p, frag);
-      rail(p.shelf);
+      var flp = flamePage(); rail(flp && flp.path === p.path ? 'flame' : p.shelf);
       var r = render(p), asks = Looks.isLook(p.path) && Looks.asks(p.body);
       $('view').innerHTML = '<div class="bar"><a class="meta" href="#/shelf/' + encodeURIComponent(p.shelf) + '">' + tag(p.shelf) + '</a><span class="meta">›</span><span class="meta" id="pid">' + (idOf(p.path) ? '<span class="pchip">' + esc(idOf(p.path)) + '</span> ' + kindOf(p.path) : esc(p.path)) + '</span><span class="meta">· changed ' + esc(when(p.changed_at)) + '</span></div>' +
         (asks ? lookHint(p) : '') + '<div id="reqs"></div><div id="tool"></div>' +
@@ -825,6 +826,8 @@
   }
   function mark(snippet, q) { var h = esc(snippet.replace(/\s+/g, ' ')); q.trim().split(/\s+/).filter(function (w) { return w.length > 1; }).forEach(function (w) { h = h.replace(new RegExp('(' + esc(w).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'ig'), '<mark>$1</mark>'); }); return h; }
   function hitRow(h) { return '<a href="' + link(h.path) + '"><b>' + esc(h.title) + '</b><span class="meta">' + tag(h.shelf) + '</span><span class="s">' + mark(h.snippet || '', $('q').value) + '</span></a>'; }
+  // The newest page of flame charts in the plan (docs/checks/speed/, "flame" in its name): it has its own place in the menu.
+  function flamePage() { return state.index.pages.filter(function (q) { return q.path.indexOf('docs/checks/speed/') === 0 && /flame/i.test(q.path); }).sort(function (x, y) { return x.changed_at < y.changed_at ? 1 : -1; })[0] || null; }
   function bench() {
     rail('bench');
     var site = state.index.site || {}, ms = site.measurements || [];
@@ -857,7 +860,7 @@
       if (!rows.length) return;
       h += '<h2 class="glab">' + esc(g[0]) + '</h2><div class="card rows mrows">' + rows.map(function (n) { return row('#/shelf/' + encodeURIComponent(n), '<i class="dot' + hue(n) + '"></i>', n, by[n] ? by[n].pages.length : 0, NOTE[n]); }).join('') + '</div>';
     });
-    h += '<h2 class="glab">Numbers</h2><div class="card rows mrows">' + row('#/bench', '<i class="dot"></i>', 'Benchmarks', null, 'The gate numbers measured so far.') + row('#/looks', '<i class="dot"></i>', 'Looks', null, 'Pictures that need your eye: Good or Needs work.') + '</div>';
+    h += '<h2 class="glab">Numbers</h2><div class="card rows mrows">' + row('#/bench', '<i class="dot"></i>', 'Benchmarks', null, 'The gate numbers measured so far.') + (flamePage() ? row(link(flamePage().path), '<i class="dot"></i>', 'Flame charts', null, 'Where the time goes, drawn from the last speed run.') : '') + row('#/looks', '<i class="dot"></i>', 'Looks', null, 'Pictures that need your eye: Good or Needs work.') + '</div>';
     var u = state.user || '';
     h += '<div class="mwho"><span class="note">Signed in as ' + esc(u) + '</span><button class="btn q" id="out2">Sign out</button></div>';
     $('view').innerHTML = h;
