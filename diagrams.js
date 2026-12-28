@@ -322,7 +322,7 @@
 
   /* ---------- flame: where the time goes, as a flame chart ----------
      Rows are folded stacks, the format every profiler can write: "outer;inner;innermost 1.25" is the time spent in innermost
-     itself (not in what it calls), reached by that path. Width is time; a row is one level of calls, the caller above.
+     itself (not in what it calls), reached by that path. Width is time; a row is one level of calls. The whole is the bottom row and what it calls rises above it.
      Press a block to make it the whole width, press it again to go back up; Find marks every block whose name matches. */
   var SVGNS = 'http://www.w3.org/2000/svg';
   function sv(tag, attrs) { var e = document.createElementNS(SVGNS, tag); for (var k in attrs) e.setAttribute(k, attrs[k]); return e; }
@@ -367,9 +367,10 @@
       var hitSum = 0;
       function block(n, x, w, row, cls) {
         var g = sv('g', { 'class': 'fl ' + cls + (re && re.test(n.name) ? ' hit' : '') + (n === pick ? ' on' : '') });
-        g.appendChild(sv('rect', { x: x.toFixed(1), y: row * ROW, width: Math.max(0.6, w - 1).toFixed(1), height: ROW - 2, rx: 2 }));
+        var y = (rows - 1 - row) * ROW;   // the root is the bottom row and the calls rise from it, as flames do
+        g.appendChild(sv('rect', { x: x.toFixed(1), y: y, width: Math.max(0.6, w - 1).toFixed(1), height: ROW - 2, rx: 2 }));
         var room = Math.floor((w - 8) / 6.3);
-        if (room >= 3) { var t = sv('text', { x: (x + 4).toFixed(1), y: row * ROW + 15 }); t.textContent = n.name.length <= room ? n.name : n.name.slice(0, room - 1) + '…'; g.appendChild(t); }
+        if (room >= 3) { var t = sv('text', { x: (x + 4).toFixed(1), y: y + 15 }); t.textContent = n.name.length <= room ? n.name : n.name.slice(0, room - 1) + '…'; g.appendChild(t); }
         var tt = sv('title', {}); tt.textContent = n.name + ' · ' + fmt(n.total) + ' · ' + pct(n.total, top.total); g.appendChild(tt);
         if (w >= 18) { g.setAttribute('tabindex', '0'); g.setAttribute('role', 'button'); g.setAttribute('aria-label', n.name + ', ' + fmt(n.total)); }
         var go = function () { pick = n; if (n.list.length || n !== zoom) zoom = (n === zoom && n.up) ? n.up : (n.list.length ? n : zoom); back.hidden = zoom === top; draw(); say(n); };
