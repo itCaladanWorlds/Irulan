@@ -452,3 +452,13 @@ details.bgate>summary .bgt{order:1;flex:1 1 calc(100% - 44px)}details.bgate>summ
 .tagl.ready{color:color-mix(in srgb,var(--s4) 80%,var(--ink));background:color-mix(in srgb,var(--s4) 15%,transparent)}.tagl.ready:before{background:var(--s4);border-color:var(--s4)}
 .tagl.parked{color:var(--ink2);background:var(--tint)}.tagl.parked:before{background:var(--s0);border-color:var(--s0)}
 .sh-now{--c:var(--s5)}.sh-done{--c:var(--good)}.sh-built{--c:var(--warn)}.sh-planned{--c:var(--s4)}.sh-decisions{--c:var(--s1)}.sh-research{--c:var(--s2)}.sh-rules,.sh-archive{--c:var(--s0)}
+/* Gains: each repair of a round as a before-and-after bar */
+.gains .gtitle{font-weight:600;font-size:15px;margin-bottom:4px}.gains .gsum{margin:0 0 12px;font-size:14px;color:var(--ink2)}.gains .gsum b{color:var(--ink)}
+.grow{padding:10px 0;border-top:1px solid var(--line)}.grow .gtop{display:flex;align-items:center;justify-content:space-between;gap:10px}.grow .gtop b{font-weight:600;font-size:14px}
+.gbar{height:10px;border-radius:99px;margin:8px 0 6px;background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--good) 55%,var(--surface)) 0 4px,color-mix(in srgb,var(--good) 22%,var(--surface)) 4px 8px);overflow:hidden}
+.gbar i{display:block;height:100%;width:100%;background:var(--accent);border-radius:99px 0 0 99px}
+.grow.v-out .gbar{background:var(--tint)}.grow.v-out .gbar i{background:var(--s0)}.grow.v-open .gbar i{background:var(--warn)}
+.gnum{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 12px;font-size:13px;color:var(--ink2);font-variant-numeric:tabular-nums}.gnum b{color:var(--ink)}.gnum .gd{font-weight:600}.gnum .gd.good{color:var(--good)}
+.grow .gw{margin:4px 0 0}.pill.wait{color:color-mix(in srgb,var(--warn) 75%,var(--ink));background:color-mix(in srgb,var(--warn) 16%,transparent)}
+#benchgains .card{margin:0 0 12px}
+.sh-now{--c:var(--s1)}.sh-decisions{--c:var(--s5)}

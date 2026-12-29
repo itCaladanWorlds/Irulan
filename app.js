@@ -671,7 +671,7 @@
       $('acts').innerHTML = badge(p.shelf) + '<button class="btn q" id="b-ask" title="Ask Claude to change this page or add a diagram"><span class="lg">Ask Claude</span><span class="sh">Ask</span></button><button class="btn q" id="b-pic" title="Add a picture to this page"><span class="lg">Add picture</span><span class="sh">Picture</span></button><button class="btn q" id="b-agent" title="Copy this page and the section you are reading, with where it lives, to paste into an agent"><span class="lg">For an agent</span><span class="sh">Agent</span></button><button class="btn" id="b-edit">Edit</button>';
       if (p.path.indexOf('tasks/alpha/') === 0) forYou(p, $('view').querySelector('article'));
       var hooks = agentHooks(p, $('view').querySelector('article'));
-      if (window.Diagrams) Diagrams.enhance($('view').querySelector('article'), hooks);
+      gainsEnhance($('view').querySelector('article')); if (window.Diagrams) Diagrams.enhance($('view').querySelector('article'), hooks);
       pics($('view'));
       document.title = p.title + ' · Irulan';
       if (idOf(p.path)) stepMap().then(function (m) { var g = m[idOf(p.path)]; if (g && $('pid')) $('pid').insertAdjacentHTML('beforeend', ' · <a href="#/step/' + encodeURIComponent(g) + '">' + esc(stepNo(g)) + '</a>' + areaChip(pageArea(p.path, m))); });
@@ -712,7 +712,7 @@
       '<div class="doc' + (side ? '' : ' one') + '" id="doc"><div class="gbody"><article class="' + (isRoot || isIndex ? 'lead' : 'card') + '">' + r.html + '</article>' + below + pn + '</div>' + (side ? '<aside class="toc gside">' + side + '</aside>' : '') + '</div>';
     $('acts').innerHTML = '<button class="btn q" id="b-ask" title="Ask Claude to change this page"><span class="lg">Ask Claude</span><span class="sh">Ask</span></button><button class="btn q" id="b-pic" title="Add a picture to this page"><span class="lg">Add picture</span><span class="sh">Picture</span></button><button class="btn q" id="b-agent" title="Copy this page and the section you are reading, with where it lives, to paste into an agent"><span class="lg">For an agent</span><span class="sh">Agent</span></button><button class="btn" id="b-edit">Edit</button>';
     var hooks = agentHooks(p, $('view').querySelector('article'));
-    if (window.Diagrams) Diagrams.enhance($('view').querySelector('article'), hooks);
+    gainsEnhance($('view').querySelector('article')); if (window.Diagrams) Diagrams.enhance($('view').querySelector('article'), hooks);
     pics($('view'));
     document.title = p.title + ' · Irulan';
     tools(p, r.toc);
@@ -886,6 +886,40 @@
      scoreboard's word: that word only changes when a gate passes, so every gate with 80 measurements still read "Not started"
      (Eugenio, 29 Dec 2026). Every number opens to its runs; the brief behind a run is a link. */
   var benchOnly = false;
+
+  /* ---------- gains: what each repair of a round gained, drawn from a ```gains block on a plan page ----------
+     Lines:  title: ... / unit: ms / note: ... / source: ...   then one line per repair:
+       name | where it was measured | before | after | kept, out or open | a few words (optional)
+     Before and after are the same measurement, the same way, once without and once with the repair. */
+  function gainsParse(text) {
+    var o = { title: '', unit: 'ms', note: '', source: '', rows: [] };
+    String(text || '').split('\n').forEach(function (l) {
+      var m = /^(title|unit|note|source):\s*(.*)$/i.exec(l.trim()); if (m) { o[m[1].toLowerCase()] = m[2]; return; }
+      var p = l.split('|').map(function (x) { return x.trim(); }); if (p.length < 5 || isNaN(parseFloat(p[2])) || isNaN(parseFloat(p[3]))) return;
+      var v = p[4].toLowerCase(); o.rows.push({ name: p[0], where: p[1], before: parseFloat(p[2]), after: parseFloat(p[3]), verdict: /kept|in\b/.test(v) ? 'kept' : /out|no/.test(v) ? 'out' : 'open', words: p[5] || '' });
+    });
+    return o;
+  }
+  function gainsHtml(text) {
+    var g = gainsParse(text); if (!g.rows.length) return '';
+    var num = function (x) { var a = Math.abs(x); return (a >= 100 ? x.toFixed(0) : a >= 10 ? x.toFixed(1) : x.toFixed(2)); }, LAB = { kept: ['Kept', 'yes'], out: ['Taken out', ''], open: ['Still open', 'wait'] };
+    var kept = g.rows.filter(function (r) { return r.verdict === 'kept'; }), by = {}, order = [];
+    kept.forEach(function (r) { if (by[r.where] == null) { by[r.where] = 0; order.push(r.where); } by[r.where] += r.before - r.after; });
+    var head = '<p class="gsum"><b>' + kept.length + '</b> kept, <b>' + g.rows.filter(function (r) { return r.verdict === 'out'; }).length + '</b> taken out, <b>' + g.rows.filter(function (r) { return r.verdict === 'open'; }).length + '</b> still open.' +
+      (order.length ? ' Kept so far: ' + order.map(function (w) { return '<b>' + (by[w] >= 0 ? '−' : '+') + esc(num(Math.abs(by[w]))) + ' ' + esc(g.unit) + '</b> on ' + esc(w); }).join(', ') + '.' : '') + '</p>';
+    var rows = g.rows.slice().sort(function (a, b) { return (b.before - b.after) / (b.before || 1) - (a.before - a.after) / (a.before || 1); }).map(function (r) {
+      var d = r.before - r.after, pct = r.before ? 100 * d / r.before : 0, w = r.before ? Math.max(0, Math.min(100, 100 * r.after / r.before)) : 100, L = LAB[r.verdict];
+      return '<div class="grow v-' + r.verdict + '"><div class="gtop"><b>' + esc(r.name) + '</b><span class="pill ' + L[1] + '">' + L[0] + '</span></div>' +
+        '<div class="gbar" role="img" aria-label="' + esc(num(r.before) + ' to ' + num(r.after) + ' ' + g.unit) + '"><i data-w="' + w.toFixed(2) + '%"></i></div>' +
+        '<div class="gnum"><span>' + esc(r.where) + ': ' + esc(num(r.before)) + ' → <b>' + esc(num(r.after)) + ' ' + esc(g.unit) + '</b></span><span class="gd' + (d > 0 ? ' good' : '') + '">' + (Math.abs(d) < 1e-9 ? 'no gain' : (d > 0 ? '−' : '+') + esc(num(Math.abs(d))) + ' ' + esc(g.unit) + ' · ' + esc(Math.abs(pct).toFixed(1)) + ' %') + '</span></div>' +
+        (r.words ? '<div class="note gw">' + esc(r.words) + '</div>' : '') + '</div>'; }).join('');
+    return '<div class="gains">' + (g.title ? '<div class="gtitle">' + esc(g.title) + '</div>' : '') + head + rows + (g.note ? '<p class="note">' + esc(g.note) + '</p>' : '') + (g.source ? '<p class="note dg-src">Source: ' + esc(g.source) + '</p>' : '') + '</div>';
+  }
+  function gainsEnhance(root) {
+    if (!root) return;
+    root.querySelectorAll('pre > code.language-gains').forEach(function (c) { var h = gainsHtml(c.textContent); if (!h) return; var d = document.createElement('div'); d.innerHTML = h; c.parentNode.parentNode.replaceChild(d.firstChild, c.parentNode); });
+    root.querySelectorAll('.gbar i[data-w]').forEach(function (i) { i.style.width = i.getAttribute('data-w'); i.removeAttribute('data-w'); });
+  }
   var benchGate = '';
   function bench() {
     rail('bench');
@@ -940,7 +974,7 @@
     // Where the time goes: the flame chart of the newest speed run is part of this page, drawn from its plan page; the pages
     // with the numbers and verdicts behind it are linked under it.
     var speed = state.index.pages.filter(function (q) { return q.path.indexOf('docs/checks/speed/') === 0; }).sort(function (x, y) { return x.changed_at < y.changed_at ? 1 : -1; }), flp = flamePage();
-    if (speed.length && !benchOnly) h += '<h2 class="glab" id="time">Where the time goes</h2><p class="note bsub">One picture of the pilot\'s view, split by who spends the time. Tap a block to open it.</p>' + (flp ? '<div class="card" id="benchflame"><p class="note">Reading the chart…</p></div>' : '') +
+    if (speed.length && !benchOnly) h += '<h2 class="glab" id="time">Where the time goes</h2><p class="note bsub">One picture of the pilot\'s view, split by who spends the time. Tap a block to open it.</p>' + (flp ? '<div class="card" id="benchflame"><p class="note">Reading the chart…</p></div>' : '') + '<div id="benchgains"></div>' +
       (function () { var row = function (q) { return '<a href="' + link(q.path) + '"><span class="bpt">' + esc(q.title) + '</span>' + (q.summary ? '<span class="note bps">' + esc(String(q.summary).replace(/^["“]|["”]$/g, '')) + '</span>' : '') + '<span class="note bpd">' + esc(day(String(q.changed_at).slice(0, 10))) + '</span></a>'; };
         // The list never grows: the four newest are shown, anything older folds away under them.
         return '<h2 class="glab">Read the measurements</h2><div class="card bpages">' + speed.slice(0, 4).map(row).join('') + '</div>' + (speed.length > 4 ? '<details class="parked"><summary>Older measurements: ' + (speed.length - 4) + '</summary><div class="card bpages">' + speed.slice(4).map(row).join('') + '</div></details>' : ''); })();
@@ -954,6 +988,12 @@
     }).catch(function () { var box = $('benchflame'); if (box) box.hidden = true; });
     $('view').querySelectorAll('[data-open]').forEach(function (l) { l.addEventListener('click', function (e) { e.preventDefault(); var d = $('bg-' + l.getAttribute('data-open')); if (d) { d.open = true; d.scrollIntoView({ behavior: 'smooth', block: 'start' }); } }); });
     $('view').querySelectorAll('details.bgate').forEach(function (d) { d.addEventListener('toggle', function () { if (d.open) benchGate = d.id.slice(3); else if (benchGate === d.id.slice(3)) benchGate = ''; }); });
+    // What the repairs gained: every ```gains block on the speed pages, the newest round first, under the chart.
+    if ($('benchgains')) Promise.all(speed.slice(0, 8).map(function (q) { return rpc('irulan_page', { path: q.path }).catch(function () { return null; }); })).then(function (ps) {
+      var box = $('benchgains'); if (!box) return; var out = '';
+      ps.forEach(function (p) { if (!p) return; (String(p.body || '').match(/```gains\n[\s\S]*?\n```/g) || []).forEach(function (b) { var h = gainsHtml(b.replace(/^```gains\n/, '').replace(/\n```$/, '')); if (h) out += '<div class="card">' + h + '<p class="blinks"><a href="' + link(p.path) + '">' + esc(p.title || 'The page') + ' ›</a></p></div>'; }); });
+      if (out) { box.innerHTML = '<h2 class="glab">What the repairs gained</h2>' + out; gainsEnhance(box); }
+    });
     $('benchf').addEventListener('click', function (e) { var t = e.target.closest('a'); if (!t) return; e.preventDefault(); benchOnly = t.getAttribute('data-o') === '1'; var y = window.scrollY; bench(); window.scrollTo(0, y); });
     $('view').querySelectorAll('tr.brow').forEach(function (tr) { tr.addEventListener('click', function (e) { if (e.target.closest('a')) return; var d = $(tr.getAttribute('data-d')), b = tr.querySelector('.bopen'); d.hidden = !d.hidden; tr.classList.toggle('open', !d.hidden); b.setAttribute('aria-expanded', !d.hidden); }); });
     // A gate with nothing measured may still be under way: Mentat knows whether any of its tasks has begun.
