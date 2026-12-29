@@ -546,7 +546,7 @@
     var view = pref.view === 'list' ? 'list' : 'tiles', order = pref.order === 'new' || pref.order === 'old' ? pref.order : 'plan', steps = null, areas = {};
     s.pages.forEach(function (p) { areas[p.path] = pageArea(p.path, null); });
     var SORT = { plan: 'Plan order', old: 'Oldest first', new: 'Newest first' };
-    $('view').innerHTML = '<h1><i class="dot big' + hue(name) + '"></i>' + esc(name) + ' ' + badge(name) + '</h1>' + (NOTE[name] ? '<p class="lead">' + esc(NOTE[name]) + '</p>' : '') +
+    $('view').innerHTML = '<h1><i class="dot big' + hue(name) + '"></i>' + esc(name) + '</h1>' + (NOTE[name] ? '<p class="lead">' + esc(NOTE[name]) + '</p>' : '') +
       (s.pages.length ? '<div class="shtools"><label class="note" for="sh-order">Order</label><select id="sh-order">' + Object.keys(SORT).map(function (k) { return '<option value="' + k + '"' + (k === order ? ' selected' : '') + '>' + SORT[k] + '</option>'; }).join('') + '</select><span class="sp"></span>' +
         '<div class="seg2" role="group" aria-label="Show as"><button class="btn q" data-v="tiles" title="Tiles">' + ico('M2.5 2.5h4.5v4.5h-4.5zM9 2.5h4.5v4.5H9zM2.5 9h4.5v4.5h-4.5zM9 9h4.5v4.5H9z') + 'Tiles</button><button class="btn q" data-v="list" title="List">' + ico('M2.5 4h11M2.5 8h11M2.5 12h11') + 'List</button></div></div>' : '<p class="note">Nothing here yet.</p>') +
       '<div id="sh-items"></div>';
