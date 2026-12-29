@@ -437,10 +437,16 @@
         var ts = by_[cur.gate], ids = function (f) { return ts.filter(f).map(briefId).sort(function (a, b) { return idNum(a) - idNum(b); }); };
         // Every task being built, whatever its step: the builders work ahead of the current gate.
         var building = all.filter(function (t) { return t.status === 'doing'; }).sort(function (a, b) { return idNum(briefId(a)) - idNum(briefId(b)); }), ready = ids(function (t) { return (t.status === 'todo' || t.status === 'backlog') && !waits[t.id]; });
-        var c = { done: 0, doing: 0, waiting: 0 }; ts.forEach(function (t) { var k = t.status === 'waiting' ? (needsHim(t) ? 'waiting' : waitOf(t) === 'answered' ? 'doing' : '') : t.status; if (c[k] != null) c[k]++; });
-        var n = ts.length, todo = n - c.done - c.doing - c.waiting, pc = function (k) { return (100 * c[k] / n).toFixed(2) + '%'; };
-        var graph = '<div class="segbar" role="img" aria-label="' + c.done + ' of ' + n + ' tasks done"><i class="d" data-w="' + pc('done') + '"></i><i class="p" data-w="' + pc('doing') + '"></i><i class="w" data-w="' + pc('waiting') + '"></i></div>' +
-          '<div class="legend"><span><i class="d"></i><b>' + c.done + '</b> of ' + n + ' done</span><span><i class="p"></i><b>' + c.doing + '</b> being built</span>' + (c.waiting ? '<span><i class="w"></i><b>' + c.waiting + '</b> waiting on you</span>' : '') + '<span><i></i><b>' + todo + '</b> to do' + (ready.length ? ', ' + ready.length + ' ready' : '') + '</span></div>';
+        // Six states, each with its own colour and word: done, built but not in yet, being built, ready to start, waiting on him, parked.
+        var c = { done: 0, review: 0, doing: 0, ready: 0, waiting: 0, parked: 0 };
+        ts.forEach(function (t) {
+          var k = t.status === 'done' ? 'done' : t.status === 'doing' ? (whereOf(t) ? 'doing' : 'review') : t.status === 'waiting' ? (needsHim(t) ? 'waiting' : waitOf(t) === 'answered' ? 'doing' : waitOf(t) === 'parked' ? 'parked' : '') : !waits[t.id] ? 'ready' : '';
+          if (c[k] != null) c[k]++;
+        });
+        var n = ts.length, todo = n - c.done - c.review - c.doing - c.ready - c.waiting - c.parked, pc = function (k) { return (100 * c[k] / n).toFixed(2) + '%'; };
+        var SEG = [['done', 'd', 'done'], ['review', 'r', 'built, not in yet'], ['doing', 'p', 'being built'], ['ready', 'y', 'ready to start'], ['waiting', 'w', 'waiting on you'], ['parked', 'k', 'parked']];
+        var graph = '<div class="segbar" role="img" aria-label="' + c.done + ' of ' + n + ' tasks done">' + SEG.map(function (x) { return '<i class="' + x[1] + '" data-w="' + pc(x[0]) + '"></i>'; }).join('') + '</div>' +
+          '<div class="legend">' + SEG.map(function (x) { return x[0] !== 'done' && !c[x[0]] ? '' : '<span><i class="' + x[1] + '"></i><b>' + c[x[0]] + '</b> ' + (x[0] === 'done' ? 'of ' + n + ' done' : x[2]) + '</span>'; }).join('') + (todo > 0 ? '<span><i></i><b>' + todo + '</b> to do</span>' : '') + '</div>';
         // Only the numbers: which tasks they are is one tap away, under the step.
         $('nowbar').innerHTML = graph;
         // The page's security policy blocks style attributes, so the widths are set from script.

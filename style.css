@@ -358,3 +358,8 @@ figure.pic.snd audio{display:block;width:100%;max-width:520px}figure.pic.snd{cur
 .nrow .nrk.k-ask{background:color-mix(in srgb,var(--accent) 12%,transparent);color:color-mix(in srgb,var(--accent) 80%,var(--ink))}
 .nlater .nrow{opacity:.92}.nlater>.note{margin:6px 2px 4px}
 @media (max-width:520px){.nrow{flex-wrap:wrap}.nrow>span{flex-basis:calc(100% - 28px);order:5}.nrow>i{order:6}.nrow .hwhen{margin-left:auto}}
+/* Step progress: one colour per state */
+.segbar .r,.legend i.r{background:color-mix(in srgb,var(--good) 45%,var(--surface))}
+.segbar .y,.legend i.y{background:color-mix(in srgb,var(--accent) 38%,var(--surface))}
+.segbar .k,.legend i.k{background:var(--line-strong)}
+.segbar i+i{box-shadow:inset 1.5px 0 0 var(--surface)}
