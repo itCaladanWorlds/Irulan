@@ -330,3 +330,10 @@ table.bt tr.bdet td{background:var(--tint);padding:10px 12px 12px 22px}.bruns{di
 .gatecard{border-color:var(--accent);margin:0 0 14px}.gatecard h2{margin:6px 0 6px;font-size:18px}.gatecard .nk{display:inline-block}
 .gatelist ol{margin:8px 0 10px;padding-left:22px}.gatelist li{margin:8px 0;line-height:1.5}.gatelist li a{font-weight:600}.gatecard .ncmd{margin:10px 0 4px}
 .gatecard .nk{font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--accent-soft);color:var(--accent)}
+
+.nhands{margin-top:18px}.nhands h3{margin:0 0 10px;font-size:15px;font-weight:600}.nhands h3 .note{font-weight:500;margin-left:6px}
+.hcard{margin:0 0 10px}.hcard .nq{font-size:16px;margin:8px 0 4px}.hcard .nlead{margin:0 0 10px}.hcard .ncmd{margin:8px 0 4px}
+.hwhen{font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px;background:color-mix(in srgb,var(--warn) 16%,transparent);color:color-mix(in srgb,var(--warn) 75%,var(--ink));margin-left:6px}
+.hsteps{margin:8px 0 6px;padding-left:22px;font-size:14px;line-height:1.5}.hsteps li{margin:4px 0}.hnote{margin:4px 0 6px}
+.hmore{margin-top:8px}.hmore summary{font-size:12.5px;color:var(--muted);cursor:pointer}.hmore p{font-size:13.5px;line-height:1.5;color:var(--ink2)}
+.nhands .nmachs{margin-top:6px}.nhands .nmachs .hcard{margin-top:10px}

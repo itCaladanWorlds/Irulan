@@ -355,7 +355,15 @@
           (cur !== undefined ? '<div class="nfocus"><div class="nstep">Decision ' + (dec.indexOf(cur) + 1) + ' of ' + dec.length + '</div>' + needRow(mine[cur], cur, false, dec.length < 2) + '</div>' : '<p class="none">No decision is waiting for you.</p>') +
           (dec.length > 1 ? '<div class="nqueue"><div class="lab">Then</div>' + dec.filter(function (i) { return i !== cur; }).map(function (i) { return '<button type="button" class="nrow" data-focus="' + i + '"><span>' + esc(qOf(mine[i])) + '</span><i>›</i></button>'; }).join('') + '</div>' : '') +
           (looks.length ? '<a class="nrow nlook" href="#/looks"><span>' + (looks.length === 1 ? 'One picture to look at' : looks.length + ' pictures to look at') + '</span><i>›</i></a>' : '') +
-          (mach.length ? '<details class="parked nmachs"><summary>At a machine: ' + mach.length + ' (not from your phone)</summary>' + mach.map(function (i) { return '<details class="nmach"><summary><span class="nk">' + KLAB[kindOf_(i)] + '</span><span>' + esc(qOf(mine[i])) + '</span></summary>' + needRow(mine[i], i, false, true) + '</details>'; }).join('') + '</details>' : '') +
+          // By hand: cards he can act on at once, soonest first; what has no hurry is folded under them.
+          (function () {
+            if (!mach.length) return '';
+            var one = function (i) { return mine[i].asked === 'hands' ? handCard(mine[i], i) : needRow(mine[i], i, false, true); };
+            var parts = mach.map(function (i) { return { i: i, p: mine[i].asked === 'hands' ? handParts(mine[i]) : { when: 'now', calm: false } }; });
+            var soon = parts.filter(function (x) { return !x.p.calm; }).sort(function (a, b) { return (a.p.when ? 0 : 1) - (b.p.when ? 0 : 1); }), calm = parts.filter(function (x) { return x.p.calm; });
+            return '<div class="nhands"><h3>By hand <span class="note">' + soon.length + (calm.length ? ', and ' + calm.length + ' with no hurry' : '') + '</span></h3>' + soon.map(function (x) { return one(x.i); }).join('') +
+              (calm.length ? '<details class="parked nmachs"><summary>No hurry: ' + calm.length + '</summary>' + calm.map(function (x) { return one(x.i); }).join('') + '</details>' : '') + '</div>';
+          })() +
           (raw.length ? '<details class="parked nmachs"><summary>Not ready for you: ' + raw.length + ' (PLAN has not written them plainly yet)</summary><p class="note">A question belongs in your list only with three plain lines: how it is now, what changes, what it means for you. These lack them. You can still answer one here if you know it.</p>' + raw.map(function (i) { return '<details class="nmach"><summary><span>' + esc(qOf(mine[i])) + '</span></summary>' + needRow(mine[i], i, false, true) + '</details>'; }).join('') + '</details>' : '') +
           (done.length ? '<details class="parked"><summary>Answered by you, PLAN is picking ' + (done.length === 1 ? 'it' : 'them') + ' up: ' + done.length + '</summary>' + done.map(function (i) { return needRow(mine[i], i, false, true); }).join('') + '</details>' : '');   // parked work is not shown here: it needs nothing from him and has its place under Steps
         var shownKey = cur !== undefined ? answerKey(mine[cur]) : '', fc = $('needs').querySelector('.nfocus');
@@ -1047,6 +1055,41 @@
     var lead = '', n = 0; while (n < sents.length && n < 2 && (lead + ' ' + sents[n]).length <= 240) lead += (lead ? ' ' : '') + sents[n++];
     if (!lead && sents.length && sents[0]) { lead = sents[0].length > 240 ? sents[0].slice(0, 220).replace(/\s\S*$/, '') + '…' : sents[0]; n = sents[0].length > 240 ? 0 : 1; }
     return { four: four, adv: adv.replace(/[.\s]+$/, ''), page: pg, lead: lead, rest: sents.slice(n).join(' ').trim() };
+  }
+  /* What only his hands can do, as a card he can act on without opening anything (Eugenio, 29 Dec 2026: "one phrase that I
+     understand and a command that I run, or instructions, without me opening a full page"). Read out of PLAN's line in ASKED.md:
+     where it is done, by when, why in one sentence, then the thing itself ready to use: commands and sentences with a Copy
+     button, numbered steps as a short list, and what right looks like. The whole text stays one press away. */
+  var DAYS = 'Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday';
+  function handParts(t) {
+    var title = String(t.title || ''), more = String(t.more || ''), all = title + ' ' + more, when = '';
+    var d = new RegExp('^((?:' + DAYS + ')\\s+\\d{1,2}\\s+[A-Z][a-z]+)(?:,?\\s*(?:by\\s+)?(\\d{1,2}[:.]\\d\\d)(?:\\s*Italian time)?)?\\s*:\\s*').exec(title);
+    if (d) { when = d[1].replace(new RegExp('^(' + DAYS + ')'), function (x) { return x.slice(0, 3); }) + (d[2] ? ', by ' + d[2] : ''); title = title.slice(d[0].length); }
+    else { var by = /\bby (\d{1,2} (?:January|February|March|April|May|June|July|August|September|October|November|December))\b/.exec(all); if (by) when = 'by ' + by[1]; }
+    title = title.replace(/^./, function (c) { return c.toUpperCase(); }).replace(/[:.]\s*$/, '');
+    var tab = (/in the (BUILD|PLAN) tab|(?:type|write)[^.]{0,70} in (PLAN|BUILD)\b|to (PLAN|BUILD)\b/i.exec(all) || []), tabName = (tab[1] || tab[2] || tab[3] || '').toUpperCase();
+    var where = /\bTerminal\b/.test(all) ? 'Terminal on the Mac mini' : /\blaptop\b/i.test(all) ? 'At the laptop' : tabName ? (tabName === 'BUILD' ? 'Build tab' : 'Plan tab') : /\b(order|buy)\b/i.test(title) ? 'To buy' : 'By hand';
+    // What he types, in the order the text gives it: a command (in backticks) or a sentence for a tab (in quotes after write, type, say).
+    var acts = [], m, re = /`([^`]{4,300})`/g; while ((m = re.exec(more))) if (/[ \/\\]/.test(m[1]) && !/\.(md|txt|png|jpg)$/i.test(m[1])) acts.push({ at: m.index, k: 'cmd', v: m[1] });
+    var rs = /(?:write|type|say|tell (?:BUILD|PLAN))[^"“.]{0,40}["“]([^"”]{2,300})["”]/gi; while ((m = rs.exec(more))) acts.push({ at: m.index, k: 'say', v: m[1].trim() });
+    if (!acts.some(function (a) { return a.k === 'say'; })) { var q0 = /^[^"“]{0,60}["“]([^"”]{8,600})["”]/.exec(more); if (q0 && tabName) acts.push({ at: q0.index, k: 'say', v: q0[1].trim() }); }
+    acts.sort(function (a, b) { return a.at - b.at; }); acts = acts.slice(0, 4);
+    var steps = [], st = /\*\*(\d+)\.\*\*\s*([\s\S]*?)(?=\*\*\d+\.\*\*|\*\*[A-Z][^*]{2,40}:?\*\*|$)/g; while ((m = st.exec(more))) steps.push(m[2].replace(/`/g, '').replace(/\*\*/g, '').replace(/\s+/g, ' ').trim());
+    var plain = function (x) { return String(x || '').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/\*\*/g, '').replace(/`/g, '').replace(/\s*\((PLAN|BUILD|BUILD and PLAN|his choice)[^)]*\)\s*$/i, '').replace(/\s+/g, ' ').trim(); };
+    var right = (/\b(?:Right|Right when|It should)\b:\s*([^.]+\.)/.exec(plain(more)) || [])[1] || '';
+    var body = plain(more.replace(/\*\*\d+\.\*\*[\s\S]*$/, '')), why = (/^(.{20,220}?[.!?])(?:\s|$)/.exec(body.replace(/^["“][^"”]*["”]\s*/, '').replace(/^\(([^)]*)\):?\s*/, '$1. ').replace(/^./, function (c) { return c.toUpperCase(); })) || [])[1] || '';
+    var lk = /\[([^\]]+)\]\(([^)#]+)(?:#[^)]*)?\)/.exec(more), page = lk ? pathFor(resolve('docs/records/ASKED.md', lk[2])) : null;
+    if (steps.length) acts = [];   // numbered steps carry their own commands, in their place
+    return { title: title, when: when, where: where, tab: tabName, acts: acts, steps: steps, right: right, why: why, page: page, pageName: lk ? lk[1] : '', full: plain(more), calm: /\bno hurry\b|when you are home|\bany day\b|not urgent|can wait/i.test(all) };
+  }
+  function handCard(t, i) {
+    var p = handParts(t), cp = function (txt, id, note) { return '<div class="ncmd"><code id="' + id + '">' + esc(txt) + '</code><button class="btn q" data-copy="' + id + '">Copy</button></div>' + (note ? '<p class="note hnote">' + esc(note) + '</p>' : ''); };
+    var act = p.acts.map(function (a, k) { return cp(a.v, 'hc-' + i + '-' + k, a.k === 'say' ? (p.tab ? 'Paste it in the ' + (p.tab === 'BUILD' ? 'Build' : 'Plan') + ' tab.' : 'Type it.') : (p.where === 'At the laptop' ? 'On the laptop.' : 'In a plain Terminal on the Mac mini.')); }).join('');
+    var steps = p.steps.length ? '<ol class="hsteps">' + p.steps.slice(0, 4).map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ol>' + (p.steps.length > 4 ? '<details class="hmore"><summary>' + (p.steps.length - 4) + ' more steps</summary><ol class="hsteps" start="5">' + p.steps.slice(4).map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ol></details>' : '') : '';
+    return '<div class="ncard k-hands hcard"><div class="nctx"><span class="nk">' + esc(p.where) + '</span>' + (p.when ? '<span class="hwhen">' + esc(p.when) + '</span>' : '') + '</div>' +
+      '<p class="nq">' + esc(p.title) + '</p>' + (p.why ? '<p class="nlead">' + esc(p.why) + '</p>' : '') + act + steps +
+      (p.right ? '<p class="note hnote"><b>Right when:</b> ' + esc(p.right) + '</p>' : '') +
+      '<details class="hmore"><summary>The whole text</summary><p>' + esc(p.full) + '</p>' + (p.page ? '<p><a href="' + link(p.page) + '">' + esc(p.pageName || 'Open the page') + '</a></p>' : '') + '</details></div>';
   }
   function needRow(t, i, inTask, last) {
     var id = briefId(t), b = id && pathFor('tasks/alpha/' + id + '-'), k = askKind(t), s = shortOf(t), act = '';
