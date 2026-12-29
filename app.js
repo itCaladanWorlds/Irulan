@@ -334,16 +334,16 @@
         // "Later" sends a decision to the end of the line; it comes back after everything else has had its turn.
         var looks = ix.filter(function (i) { return kindOf_(i) === 'look'; }), alerts = ix.filter(function (i) { return mine[i].blocks && !isDone(mine[i]); }), mach = ix.filter(function (i) { return /^(approve|say|hands)$/.test(kindOf_(i)) && !mine[i].blocks && !isDone(mine[i]); });
         // One list for everything that needs him: what is dated or by hand first, then the decisions, then the rest. "Later" puts a card
-        // in the folded group underneath, where it stays (on this device) until he takes it out; what PLAN marks "no hurry" starts there.
+        // in the folded group underneath, where it stays until he takes it out. It is sent like an answer, so every device shows the same; what PLAN marks "no hurry" starts there.
         var hp = {}, partOf = function (i) { return hp[i] || (hp[i] = mine[i].asked === 'hands' ? handParts(mine[i]) : { when: '', calm: false }); };
-        var ls = laterSet(), keyOf = function (i) { return answerKey(mine[i]); };
-        var isLater = function (i) { var k = keyOf(i); return ls.later.indexOf(k) >= 0 || (partOf(i).calm && ls.pulled.indexOf(k) < 0); };
+        var keyOf = function (i) { return answerKey(mine[i]); };
+        var isLater = function (i) { var p = putOf(mine[i]); return p === 'later' || (partOf(i).calm && p !== 'now'); };
         var rank = function (i) { return mine[i].asked === 'hands' && partOf(i).when ? 0 : kindOf_(i) === 'ask' ? 1 : 2; };
         var every = dec.concat(mach.filter(function (i) { return kindOf_(i) !== 'approve'; }));   // approvals have their own line above
         var act = every.filter(function (i) { return !isLater(i); }).sort(function (a, b) { return rank(a) - rank(b); }), later = every.filter(isLater);
         var cur = act.filter(function (i) { return keyOf(i) === needFocus; })[0]; if (cur === undefined) cur = act[0];
         var qOf = function (t) { return t.asked ? t.title : askText(t).replace(/^by hand:\s*/i, '').replace(SAY, ''); };
-        var rowOf = function (i) { var t = mine[i], p = partOf(i), k = kindOf_(i); return '<button type="button" class="nrow" data-focus="' + i + '"><em class="nrk k-' + k + '">' + (k === 'ask' ? 'Yes or no' : k === 'approve' ? 'Approve' : k === 'say' ? 'Say it' : 'By hand') + '</em><span>' + esc(t.asked === 'hands' ? p.title : qOf(t)) + '</span>' + (p.when ? '<em class="hwhen">' + esc(p.when) + '</em>' : '') + '<i>›</i></button>'; };
+        var rowOf = function (i, back) { var t = mine[i], p = partOf(i), k = kindOf_(i); return '<button type="button" class="nrow" ' + (back === true ? 'data-ans="now" data-i="' : 'data-focus="') + i + '"><em class="nrk k-' + k + '">' + (k === 'ask' ? 'Yes or no' : k === 'approve' ? 'Approve' : k === 'say' ? 'Say it' : 'By hand') + '</em><span>' + esc(t.asked === 'hands' ? p.title : qOf(t)) + '</span>' + (p.when ? '<em class="hwhen">' + esc(p.when) + '</em>' : '') + '<i>›</i></button>'; };
         if ($('todayline')) { var bld = all.filter(function (t) { return t.status === 'doing'; }).length, n = act.length + looks.length; $('todayline').textContent = (alerts.length ? 'Work is stopped until you do ' + (alerts.length === 1 ? 'one thing' : alerts.length + ' things') + ' at a machine. ' : '') + (n ? (n === 1 ? 'One thing waits for you' : n + ' things wait for you') : 'Nothing is waiting for you') + (bld ? ', and ' + bld + ' ' + (bld === 1 ? 'task is' : 'tasks are') + ' being built.' : '.'); }
         $('needs').innerHTML = '<div class="bar flush"><h2>Needs you</h2><span class="big' + (act.length || alerts.length ? ' on' : '') + '">' + (act.length + alerts.length) + '</span><span class="note">' + (alerts.length ? alerts.length + ' stopping work, ' + act.length + ' ' : '') + 'now' + (later.length ? ', ' + later.length + ' later' : '') + (raw.length ? ', ' + raw.length + ' not ready' : '') + '</span><span class="sp"></span>' + more + '</div>' +
           '<p class="nsend" id="nsend" role="status"></p>' +
@@ -368,10 +368,10 @@
             return '<div class="nline"><b>An approval line is ready: ' + ap.length + ' finished ' + (ap.length === 1 ? 'change waits' : 'changes wait') + ' for your password</b><span class="s">' + esc(ap.map(function (i) { return briefId(mine[i]); }).join(', ')) + '. Work built on top of them cannot go in before they do.</span>' +
               '<div class="ncmd"><code id="nc-line">' + esc(line) + '</code><button class="btn q" data-copy="nc-line">Copy</button></div><div class="nact"><button class="btn q" id="nline-run">I am running it</button><span class="s">In a plain Terminal on the Mac mini. Write "landing now" in BUILD first.</span></div></div>';
           })() +
-          (cur !== undefined ? '<div class="nfocus"><div class="nstep"><span>' + (act.indexOf(cur) + 1) + ' of ' + act.length + '</span><button class="lnk" data-skip="' + cur + '">Later ›</button></div>' + (mine[cur].asked === 'hands' ? handCard(mine[cur], cur) : needRow(mine[cur], cur, false, true)) + '</div>' : '<p class="none">Nothing is waiting for you right now.</p>') +
-          (act.length > 1 ? '<div class="nqueue"><div class="lab">Then</div>' + act.filter(function (i) { return i !== cur; }).map(rowOf).join('') + '</div>' : '') +
+          (cur !== undefined ? '<div class="nfocus"><div class="nstep"><span>' + (act.indexOf(cur) + 1) + ' of ' + act.length + '</span><button class="lnk" data-ans="later" data-i="' + cur + '">Later ›</button></div>' + (mine[cur].asked === 'hands' ? handCard(mine[cur], cur) : needRow(mine[cur], cur, false, true)) + '</div>' : '<p class="none">Nothing is waiting for you right now.</p>') +
+          (act.length > 1 ? '<div class="nqueue"><div class="lab">Then</div>' + act.filter(function (i) { return i !== cur; }).map(function (i) { return rowOf(i); }).join('') + '</div>' : '') +
           (looks.length ? '<a class="nrow nlook" href="#/looks"><span>' + (looks.length === 1 ? 'One picture to look at' : looks.length + ' pictures to look at') + ', in Content</span><i>›</i></a>' : '') +
-          (later.length ? '<details class="parked nlater"' + (laterOpen ? ' open' : '') + '><summary>Later: ' + later.length + '</summary><p class="note">Put aside by you, or marked by PLAN as no hurry. Tap one to take it up now.</p>' + later.map(rowOf).join('') + '</details>' : '') +
+          (later.length ? '<details class="parked nlater"' + (laterOpen ? ' open' : '') + '><summary>Later: ' + later.length + '</summary><p class="note">Put aside by you, or marked by PLAN as no hurry. Tap one to take it up now.</p>' + later.map(function (i) { return rowOf(i, true); }).join('') + '</details>' : '') +
           (raw.length ? '<details class="parked nmachs"><summary>Not ready for you: ' + raw.length + ' (PLAN has not written them plainly yet)</summary><p class="note">A question belongs in your list only with three plain lines: how it is now, what changes, what it means for you. These lack them. You can still answer one here if you know it.</p>' + raw.map(function (i) { return '<details class="nmach"><summary><span>' + esc(qOf(mine[i])) + '</span></summary>' + needRow(mine[i], i, false, true) + '</details>'; }).join('') + '</details>' : '') +
           (done.length ? '<details class="parked"><summary>Answered by you, PLAN is picking ' + (done.length === 1 ? 'it' : 'them') + ' up: ' + done.length + '</summary>' + done.map(function (i) { var t = mine[i], a = ansOf(t); return t.asked === 'hands' && a ? '<div class="ncard k-hands hcard"><p class="nq">' + esc(handParts(t).title) + '</p><p class="ndone">You said: <b>' + esc(a.ans) + '</b>' + (a.note ? ', “' + esc(a.note) + '”' : '') + '. <button class="lnk" data-again="' + i + '">Reopen</button></p></div>' : needRow(t, i, false, true); }).join('') + '</details>' : '');   // parked work is not shown here: it needs nothing from him and has its place under Steps
         var shownKey = cur !== undefined ? answerKey(mine[cur]) : '', fc = $('needs').querySelector('.nfocus');
@@ -396,8 +396,7 @@
           if (add.length) { try { localStorage.setItem('irulan.answered', JSON.stringify(loc)); } catch (e) {} outboxSet(ob.concat(add)); }
           flushOutbox(); }
         needsRedraw = drawNeeds; needsInit($('needs'), mine, drawNeeds); decisions(mine); showSend();
-        $('needs').querySelectorAll('[data-focus]').forEach(function (b) { b.addEventListener('click', function () { var k = keyOf(+b.getAttribute('data-focus')), l = laterSet(); l.later = l.later.filter(function (x) { return x !== k; }); if (l.pulled.indexOf(k) < 0) l.pulled.push(k); laterSave(l); needFocus = k; drawNeeds(); var f = $('needs').querySelector('.nfocus'); if (f) f.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }); });
-        $('needs').querySelectorAll('[data-skip]').forEach(function (b) { b.addEventListener('click', function () { var k = keyOf(+b.getAttribute('data-skip')), l = laterSet(); if (l.later.indexOf(k) < 0) l.later.push(k); l.pulled = l.pulled.filter(function (x) { return x !== k; }); laterSave(l); needFocus = null; drawNeeds(); }); });
+        $('needs').querySelectorAll('[data-focus]').forEach(function (b) { b.addEventListener('click', function () { needFocus = keyOf(+b.getAttribute('data-focus')); drawNeeds(); var f = $('needs').querySelector('.nfocus'); if (f) f.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }); });
         var ld = $('needs').querySelector('.nlater'); if (ld) ld.addEventListener('toggle', function () { laterOpen = ld.open; });
       }
       /* Two guards against finished work piling up unseen (Eugenio, 27 December 2026):
@@ -1004,13 +1003,18 @@
       var out = {};
       ((p && p.body) || '').split('\n').forEach(function (l) {
         var at = l.lastIndexOf(' (asked: '); if (l.indexOf('- ') !== 0 || at < 0 || !/\)\s*$/.test(l)) return;
-        var m = /^- \S+ \S+ UTC, [^:]+: .+?: (yes|no)(?:\. (.*))?$/.exec(l.slice(0, at)); if (!m) return;
-        out[qKey(l.slice(at + 9).replace(/\)\s*$/, ''))] = { ans: m[1], note: (m[2] || '').slice(0, 200) };
+        var m = /^- (\S+) (\S+) UTC, [^:]+: .+?: (yes|no|done|not needed|later|now)(?:\. (.*))?$/.exec(l.slice(0, at)); if (!m) return;
+        // The last line for a question wins: lines are added at the end, in the order they were given.
+        out[qKey(l.slice(at + 9).replace(/\)\s*$/, ''))] = { ans: m[3], note: (m[4] || '').slice(0, 200), at: Date.parse(m[1] + 'T' + m[2] + ':00Z') || 0 };
       });
       remoteAns = out; remoteAt = Date.now();
     }).catch(function () {});
   }
-  function ansOf(t) { var k = answerKey(t); return answered()[k] || (reopened[k] ? null : remoteAns[qKey(askText(t))]) || null; }
+  // What he last said about a line, on any device: the newer of what this device holds and what the answers page holds.
+  function lastSaid(t) { var k = answerKey(t), l = answered()[k], r = reopened[k] ? null : remoteAns[qKey(askText(t))]; return l && r ? (r.at > (l.at || 0) + 90000 ? r : l) : l || r || null; }
+  // "later" and "now" only move a card between the list and the Later group; they are not answers.
+  function ansOf(t) { var a = lastSaid(t); return a && a.ans !== 'later' && a.ans !== 'now' ? a : null; }
+  function putOf(t) { var a = lastSaid(t); return a && (a.ans === 'later' || a.ans === 'now') ? a.ans : null; }
   /* What a decision needs, in four fixed lines. PLAN writes them in the brief's "For Eugenio" section, each starting with its label:
      Now: ... / What changes: ... / What it means for you: ... / PLAN recommends: ...  They are shown here, so the brief need not be opened. */
   var DLAB = [['now', 'Now', /^now$/i], ['change', 'What changes', /^what (changes|would change)$/i], ['means', 'What it means for you', /^(what it means( for you)?|implications?)$/i], ['advice', 'PLAN recommends', /^(plan recommends|recommended|recommendation)$/i]];
@@ -1091,10 +1095,7 @@
     if (steps.length) acts = [];   // numbered steps carry their own commands, in their place
     return { title: title, when: when, where: where, tab: tabName, acts: acts, steps: steps, right: right, why: why, page: page, pageName: lk ? lk[1] : '', full: plain(more), calm: /\bno hurry\b|when you are home|\bany day\b|not urgent|can wait/i.test(all) };
   }
-  // What he put aside with "Later", and what he took back out of it; kept on this device.
   var laterOpen = false;
-  function laterSet() { try { var o = JSON.parse(localStorage.getItem('irulan.later') || '{}'); return { later: o.later || [], pulled: o.pulled || [] }; } catch (e) { return { later: [], pulled: [] }; } }
-  function laterSave(o) { try { localStorage.setItem('irulan.later', JSON.stringify({ later: o.later.slice(-200), pulled: o.pulled.slice(-200) })); } catch (e) {} }
   function handCard(t, i) {
     var p = handParts(t), cp = function (txt, id, note) { return '<div class="ncmd"><code id="' + id + '">' + esc(txt) + '</code><button class="btn q" data-copy="' + id + '">Copy</button></div>' + (note ? '<p class="note hnote">' + esc(note) + '</p>' : ''); };
     var act = p.acts.map(function (a, k) { return cp(a.v, 'hc-' + i + '-' + k, a.k === 'say' ? (p.tab ? 'Paste it in the ' + (p.tab === 'BUILD' ? 'Build' : 'Plan') + ' tab.' : 'Type it.') : (p.where === 'At the laptop' ? 'On the laptop.' : 'In a plain Terminal on the Mac mini.')); }).join('');
@@ -1221,6 +1222,7 @@
     el.querySelectorAll('[data-ans]').forEach(function (b) { b.addEventListener('click', function () {
       var i = +b.getAttribute('data-i'), ans = b.getAttribute('data-ans'), ta = $('nt-' + i), v = ta ? ta.value.trim() : '';
       if (ans === 'no' && !v) { msg(i, 'Say why in the note, then press No again.'); if (ta) ta.focus(); return; }
+      if (ans === 'later' || ans === 'now') { needFocus = ans === 'now' ? answerKey(mine[i]) : null; return send(i, ans, ''); }
       // The answered card fades out; the next one fades in with a small rise, so it reads as a new card.
       var card = b.closest('.ncard'), calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       el.querySelectorAll('[data-i="' + i + '"]').forEach(function (x) { x.disabled = true; });
