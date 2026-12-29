@@ -389,3 +389,7 @@ figure.pic.snd audio{display:block;width:100%;max-width:520px}figure.pic.snd{cur
 .segbar .y,.legend i.y{background:var(--s4)}
 .segbar .w,.legend i.w{background:var(--s2)}
 .segbar .k,.legend i.k{background:var(--s0)}
+/* A quiet button goes solid blue with white text on hover, like the main one */
+.btn.q:hover{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.q:active{background:color-mix(in srgb,var(--accent) 86%,#000)}
+.btn.q:disabled:hover{background:var(--surface);border-color:var(--line-strong);color:var(--ink2)}

@@ -1136,7 +1136,7 @@
       (p.right ? '<p class="note hnote"><b>Right when:</b> ' + esc(p.right) + '</p>' : '') +
       // He closes a card himself: done, or not needed. Either is an answer sent to PLAN like any other, so PLAN takes the line
       // out of the list; the card is not merely hidden on this screen.
-      '<div class="nact hact"><button class="btn q" data-ans="done" data-i="' + i + '">Done</button><button class="btn q" data-ans="not needed" data-i="' + i + '">Not needed</button>' + (off ? '<span class="sp"></span>' + off : '') + '</div>' +
+      '<div class="nact hact"><button class="btn" data-ans="done" data-i="' + i + '">Done</button><button class="btn q" data-ans="not needed" data-i="' + i + '">Not needed</button>' + (off ? '<span class="sp"></span>' + off : '') + '</div>' +
       '<details class="hmore"><summary>The whole text</summary><p>' + esc(p.full) + '</p>' + (p.page ? '<p><a href="' + link(p.page) + '">' + esc(p.pageName || 'Open the page') + '</a></p>' : '') + '</details></div>';
   }
   function needRow(t, i, inTask, last, off) {
