@@ -941,7 +941,9 @@
     // with the numbers and verdicts behind it are linked under it.
     var speed = state.index.pages.filter(function (q) { return q.path.indexOf('docs/checks/speed/') === 0; }).sort(function (x, y) { return x.changed_at < y.changed_at ? 1 : -1; }), flp = flamePage();
     if (speed.length && !benchOnly) h += '<h2 class="glab" id="time">Where the time goes</h2><p class="note bsub">One picture of the pilot\'s view, split by who spends the time. Tap a block to open it.</p>' + (flp ? '<div class="card" id="benchflame"><p class="note">Reading the chart…</p></div>' : '') +
-      '<h2 class="glab">Read the measurements</h2><div class="card bpages">' + speed.map(function (q) { return '<a href="' + link(q.path) + '"><span class="bpt">' + esc(q.title) + '</span>' + (q.summary ? '<span class="note bps">' + esc(String(q.summary).replace(/^["“]|["”]$/g, '')) + '</span>' : '') + '<span class="note bpd">' + esc(day(String(q.changed_at).slice(0, 10))) + '</span></a>'; }).join('') + '</div>';
+      (function () { var row = function (q) { return '<a href="' + link(q.path) + '"><span class="bpt">' + esc(q.title) + '</span>' + (q.summary ? '<span class="note bps">' + esc(String(q.summary).replace(/^["“]|["”]$/g, '')) + '</span>' : '') + '<span class="note bpd">' + esc(day(String(q.changed_at).slice(0, 10))) + '</span></a>'; };
+        // The list never grows: the four newest are shown, anything older folds away under them.
+        return '<h2 class="glab">Read the measurements</h2><div class="card bpages">' + speed.slice(0, 4).map(row).join('') + '</div>' + (speed.length > 4 ? '<details class="parked"><summary>Older measurements: ' + (speed.length - 4) + '</summary><div class="card bpages">' + speed.slice(4).map(row).join('') + '</div></details>' : ''); })();
     $('view').innerHTML = h;
     if (flp && window.Diagrams) rpc('irulan_page', { path: flp.path }).then(function (p) {
       var box = $('benchflame'); if (!box || !p) return; box.textContent = '';
