@@ -346,3 +346,9 @@ table.bt tr.bdet td{background:var(--tint);padding:10px 12px 12px 22px}.bruns{di
 figure.pic.snd audio{display:block;width:100%;max-width:520px}figure.pic.snd{cursor:default}
 /* On a sound the A/B label sits above the player, never on top of it */
 .doc article figure.pic.snd.lab .piclab{position:static;display:inline-flex;align-items:center;justify-content:center;margin:0 0 8px;box-shadow:none}
+/* A sound in the Content list: a play mark and a waveform where a picture would be */
+.look .thumb.sndthumb{position:relative;gap:14px;padding:0 18px;background:color-mix(in srgb,var(--accent) 9%,var(--raised))}
+.sndthumb .sndplay{flex:none;width:44px;height:44px;border-radius:50%;background:var(--accent);display:flex;align-items:center;justify-content:center}
+.sndthumb .sndplay svg{width:22px;height:22px;fill:#fff}
+.sndthumb>svg{flex:1;min-width:0;max-width:260px;height:56px;fill:color-mix(in srgb,var(--accent) 55%,var(--muted))}
+.sndthumb .sndlab{position:absolute;left:10px;bottom:8px;font-size:11.5px;font-weight:600;letter-spacing:.02em;color:var(--ink2)}
