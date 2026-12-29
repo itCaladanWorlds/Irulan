@@ -332,13 +332,20 @@
         var ready = function (t) { return !!(decisionIn(String(t.more || '').replace(/\*\*/g, '')) || t.dec); };
         var open_ = ix.filter(function (i) { return kindOf_(i) === 'ask' && !isDone(mine[i]); }), dec = open_.filter(function (i) { return ready(mine[i]); }), raw = open_.filter(function (i) { return !ready(mine[i]); }), done = ix.filter(function (i) { return isDone(mine[i]); });
         // "Later" sends a decision to the end of the line; it comes back after everything else has had its turn.
-        var laterAt = function (i) { return needLater.indexOf(answerKey(mine[i])); };
-        dec = dec.filter(function (i) { return laterAt(i) < 0; }).concat(dec.filter(function (i) { return laterAt(i) >= 0; }).sort(function (a, b) { return laterAt(a) - laterAt(b); }));
         var looks = ix.filter(function (i) { return kindOf_(i) === 'look'; }), alerts = ix.filter(function (i) { return mine[i].blocks && !isDone(mine[i]); }), mach = ix.filter(function (i) { return /^(approve|say|hands)$/.test(kindOf_(i)) && !mine[i].blocks && !isDone(mine[i]); });
-        var cur = dec.filter(function (i) { return answerKey(mine[i]) === needFocus; })[0]; if (cur === undefined) cur = dec[0];
+        // One list for everything that needs him: what is dated or by hand first, then the decisions, then the rest. "Later" puts a card
+        // in the folded group underneath, where it stays (on this device) until he takes it out; what PLAN marks "no hurry" starts there.
+        var hp = {}, partOf = function (i) { return hp[i] || (hp[i] = mine[i].asked === 'hands' ? handParts(mine[i]) : { when: '', calm: false }); };
+        var ls = laterSet(), keyOf = function (i) { return answerKey(mine[i]); };
+        var isLater = function (i) { var k = keyOf(i); return ls.later.indexOf(k) >= 0 || (partOf(i).calm && ls.pulled.indexOf(k) < 0); };
+        var rank = function (i) { return mine[i].asked === 'hands' && partOf(i).when ? 0 : kindOf_(i) === 'ask' ? 1 : 2; };
+        var every = dec.concat(mach.filter(function (i) { return kindOf_(i) !== 'approve'; }));   // approvals have their own line above
+        var act = every.filter(function (i) { return !isLater(i); }).sort(function (a, b) { return rank(a) - rank(b); }), later = every.filter(isLater);
+        var cur = act.filter(function (i) { return keyOf(i) === needFocus; })[0]; if (cur === undefined) cur = act[0];
         var qOf = function (t) { return t.asked ? t.title : askText(t).replace(/^by hand:\s*/i, '').replace(SAY, ''); };
-        if ($('todayline')) { var bld = all.filter(function (t) { return t.status === 'doing'; }).length, n = dec.length + looks.length; $('todayline').textContent = (alerts.length ? 'Work is stopped until you do ' + (alerts.length === 1 ? 'one thing' : alerts.length + ' things') + ' at a machine. ' : '') + (n ? (n === 1 ? 'One decision waits for you' : n + ' decisions wait for you') : 'No decision is waiting for you') + (bld ? ', and ' + bld + ' ' + (bld === 1 ? 'task is' : 'tasks are') + ' being built.' : '.'); }
-        $('needs').innerHTML = '<div class="bar flush"><h2>Needs you</h2><span class="big' + (dec.length || alerts.length ? ' on' : '') + '">' + (dec.length + alerts.length) + '</span><span class="note">' + (alerts.length ? alerts.length + ' stopping work, ' + dec.length + ' ' : '') + 'to decide' + (mach.length ? ', ' + mach.length + ' at a machine' : '') + (raw.length ? ', ' + raw.length + ' not ready' : '') + '</span><span class="sp"></span>' + more + '</div>' +
+        var rowOf = function (i) { var t = mine[i], p = partOf(i), k = kindOf_(i); return '<button type="button" class="nrow" data-focus="' + i + '"><em class="nrk k-' + k + '">' + (k === 'ask' ? 'Yes or no' : k === 'approve' ? 'Approve' : k === 'say' ? 'Say it' : 'By hand') + '</em><span>' + esc(t.asked === 'hands' ? p.title : qOf(t)) + '</span>' + (p.when ? '<em class="hwhen">' + esc(p.when) + '</em>' : '') + '<i>›</i></button>'; };
+        if ($('todayline')) { var bld = all.filter(function (t) { return t.status === 'doing'; }).length, n = act.length + looks.length; $('todayline').textContent = (alerts.length ? 'Work is stopped until you do ' + (alerts.length === 1 ? 'one thing' : alerts.length + ' things') + ' at a machine. ' : '') + (n ? (n === 1 ? 'One thing waits for you' : n + ' things wait for you') : 'Nothing is waiting for you') + (bld ? ', and ' + bld + ' ' + (bld === 1 ? 'task is' : 'tasks are') + ' being built.' : '.'); }
+        $('needs').innerHTML = '<div class="bar flush"><h2>Needs you</h2><span class="big' + (act.length || alerts.length ? ' on' : '') + '">' + (act.length + alerts.length) + '</span><span class="note">' + (alerts.length ? alerts.length + ' stopping work, ' + act.length + ' ' : '') + 'now' + (later.length ? ', ' + later.length + ' later' : '') + (raw.length ? ', ' + raw.length + ' not ready' : '') + '</span><span class="sp"></span>' + more + '</div>' +
           '<p class="nsend" id="nsend" role="status"></p>' +
           // What work is waiting on comes first, with whatever is to be typed ready to copy. It leaves when PLAN takes the line out of the list.
           alerts.map(function (i, k) {
@@ -361,24 +368,10 @@
             return '<div class="nline"><b>An approval line is ready: ' + ap.length + ' finished ' + (ap.length === 1 ? 'change waits' : 'changes wait') + ' for your password</b><span class="s">' + esc(ap.map(function (i) { return briefId(mine[i]); }).join(', ')) + '. Work built on top of them cannot go in before they do.</span>' +
               '<div class="ncmd"><code id="nc-line">' + esc(line) + '</code><button class="btn q" data-copy="nc-line">Copy</button></div><div class="nact"><button class="btn q" id="nline-run">I am running it</button><span class="s">In a plain Terminal on the Mac mini. Write "landing now" in BUILD first.</span></div></div>';
           })() +
-          (cur !== undefined ? '<div class="nfocus"><div class="nstep">Decision ' + (dec.indexOf(cur) + 1) + ' of ' + dec.length + '</div>' + needRow(mine[cur], cur, false, dec.length < 2) + '</div>' : '<p class="none">No decision is waiting for you.</p>') +
-          (dec.length > 1 ? '<div class="nqueue"><div class="lab">Then</div>' + dec.filter(function (i) { return i !== cur; }).map(function (i) { return '<button type="button" class="nrow" data-focus="' + i + '"><span>' + esc(qOf(mine[i])) + '</span><i>›</i></button>'; }).join('') + '</div>' : '') +
+          (cur !== undefined ? '<div class="nfocus"><div class="nstep"><span>' + (act.indexOf(cur) + 1) + ' of ' + act.length + '</span><button class="lnk" data-skip="' + cur + '">Later ›</button></div>' + (mine[cur].asked === 'hands' ? handCard(mine[cur], cur) : needRow(mine[cur], cur, false, true)) + '</div>' : '<p class="none">Nothing is waiting for you right now.</p>') +
+          (act.length > 1 ? '<div class="nqueue"><div class="lab">Then</div>' + act.filter(function (i) { return i !== cur; }).map(rowOf).join('') + '</div>' : '') +
           (looks.length ? '<a class="nrow nlook" href="#/looks"><span>' + (looks.length === 1 ? 'One picture to look at' : looks.length + ' pictures to look at') + ', in Content</span><i>›</i></a>' : '') +
-          // By hand: cards he can act on at once, soonest first; what has no hurry is folded under them.
-          (function () {
-            if (!mach.length) return '';
-            // The same shape as the decisions above: one card in front, the rest as one-line rows under "Then"; a tap on a row brings it forward.
-            var parts = mach.map(function (i) { return { i: i, p: mine[i].asked === 'hands' ? handParts(mine[i]) : { when: 'now', calm: false } }; });
-            var soon = parts.filter(function (x) { return !x.p.calm; }).sort(function (a, b) { return (a.p.when ? 0 : 1) - (b.p.when ? 0 : 1); }), calm = parts.filter(function (x) { return x.p.calm; });
-            var all = soon.concat(calm), at = 0; all.forEach(function (x, n) { if (answerKey(mine[x.i]) === handOpen) at = n; });
-            var c = all[at], card = mine[c.i].asked === 'hands' ? handCard(mine[c.i], c.i) : needRow(mine[c.i], c.i, false, true);
-            var rowOf = function (x) { var t = mine[x.i], ti = t.asked === 'hands' ? handParts(t).title : qOf(t); return '<button type="button" class="nrow" data-hfocus="' + x.i + '"><span>' + esc(ti) + '</span>' + (x.p.when && x.p.when !== 'now' ? '<em class="hwhen">' + esc(x.p.when) + '</em>' : '') + '<i>›</i></button>'; };
-            var rs = soon.filter(function (x) { return x !== c; }), rc = calm.filter(function (x) { return x !== c; });
-            return '<div class="nhands"><h3>By hand <span class="note">' + soon.length + (calm.length ? ', and ' + calm.length + ' with no hurry' : '') + '</span></h3>' +
-              '<div class="nfocus hfocus"><div class="nstep">By hand ' + (at + 1) + ' of ' + all.length + '</div>' + card + '</div>' +
-              (rs.length ? '<div class="nqueue"><div class="lab">Then</div>' + rs.map(rowOf).join('') + '</div>' : '') +
-              (rc.length ? '<div class="nqueue"><div class="lab">No hurry</div>' + rc.map(rowOf).join('') + '</div>' : '') + '</div>';
-          })() +
+          (later.length ? '<details class="parked nlater"' + (laterOpen ? ' open' : '') + '><summary>Later: ' + later.length + '</summary><p class="note">Put aside by you, or marked by PLAN as no hurry. Tap one to take it up now.</p>' + later.map(rowOf).join('') + '</details>' : '') +
           (raw.length ? '<details class="parked nmachs"><summary>Not ready for you: ' + raw.length + ' (PLAN has not written them plainly yet)</summary><p class="note">A question belongs in your list only with three plain lines: how it is now, what changes, what it means for you. These lack them. You can still answer one here if you know it.</p>' + raw.map(function (i) { return '<details class="nmach"><summary><span>' + esc(qOf(mine[i])) + '</span></summary>' + needRow(mine[i], i, false, true) + '</details>'; }).join('') + '</details>' : '') +
           (done.length ? '<details class="parked"><summary>Answered by you, PLAN is picking ' + (done.length === 1 ? 'it' : 'them') + ' up: ' + done.length + '</summary>' + done.map(function (i) { var t = mine[i], a = ansOf(t); return t.asked === 'hands' && a ? '<div class="ncard k-hands hcard"><p class="nq">' + esc(handParts(t).title) + '</p><p class="ndone">You said: <b>' + esc(a.ans) + '</b>' + (a.note ? ', “' + esc(a.note) + '”' : '') + '. <button class="lnk" data-again="' + i + '">Reopen</button></p></div>' : needRow(t, i, false, true); }).join('') + '</details>' : '');   // parked work is not shown here: it needs nothing from him and has its place under Steps
         var shownKey = cur !== undefined ? answerKey(mine[cur]) : '', fc = $('needs').querySelector('.nfocus');
@@ -403,9 +396,9 @@
           if (add.length) { try { localStorage.setItem('irulan.answered', JSON.stringify(loc)); } catch (e) {} outboxSet(ob.concat(add)); }
           flushOutbox(); }
         needsRedraw = drawNeeds; needsInit($('needs'), mine, drawNeeds); decisions(mine); showSend();
-        $('needs').querySelectorAll('[data-focus]').forEach(function (b) { b.addEventListener('click', function () { needFocus = answerKey(mine[+b.getAttribute('data-focus')]); drawNeeds(); var f = $('needs').querySelector('.nfocus'); if (f) f.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }); });
-        $('needs').querySelectorAll('[data-hfocus]').forEach(function (b) { b.addEventListener('click', function () { handOpen = answerKey(mine[+b.getAttribute('data-hfocus')]); drawNeeds(); var f = $('needs').querySelector('.hfocus'); if (f) { f.classList.add('nin'); f.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } }); });
-        $('needs').querySelectorAll('[data-skip]').forEach(function (b) { b.addEventListener('click', function () { var k = answerKey(mine[+b.getAttribute('data-skip')]); needLater = needLater.filter(function (x) { return x !== k; }).concat([k]); needFocus = null; drawNeeds(); }); });
+        $('needs').querySelectorAll('[data-focus]').forEach(function (b) { b.addEventListener('click', function () { var k = keyOf(+b.getAttribute('data-focus')), l = laterSet(); l.later = l.later.filter(function (x) { return x !== k; }); if (l.pulled.indexOf(k) < 0) l.pulled.push(k); laterSave(l); needFocus = k; drawNeeds(); var f = $('needs').querySelector('.nfocus'); if (f) f.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }); });
+        $('needs').querySelectorAll('[data-skip]').forEach(function (b) { b.addEventListener('click', function () { var k = keyOf(+b.getAttribute('data-skip')), l = laterSet(); if (l.later.indexOf(k) < 0) l.later.push(k); l.pulled = l.pulled.filter(function (x) { return x !== k; }); laterSave(l); needFocus = null; drawNeeds(); }); });
+        var ld = $('needs').querySelector('.nlater'); if (ld) ld.addEventListener('toggle', function () { laterOpen = ld.open; });
       }
       /* Two guards against finished work piling up unseen (Eugenio, 27 December 2026):
          1. A task that is built and whose page still says its bar is only proposed, with no question open for it, is put in front
@@ -1098,7 +1091,10 @@
     if (steps.length) acts = [];   // numbered steps carry their own commands, in their place
     return { title: title, when: when, where: where, tab: tabName, acts: acts, steps: steps, right: right, why: why, page: page, pageName: lk ? lk[1] : '', full: plain(more), calm: /\bno hurry\b|when you are home|\bany day\b|not urgent|can wait/i.test(all) };
   }
-  var handOpen = null;
+  // What he put aside with "Later", and what he took back out of it; kept on this device.
+  var laterOpen = false;
+  function laterSet() { try { var o = JSON.parse(localStorage.getItem('irulan.later') || '{}'); return { later: o.later || [], pulled: o.pulled || [] }; } catch (e) { return { later: [], pulled: [] }; } }
+  function laterSave(o) { try { localStorage.setItem('irulan.later', JSON.stringify({ later: o.later.slice(-200), pulled: o.pulled.slice(-200) })); } catch (e) {} }
   function handCard(t, i) {
     var p = handParts(t), cp = function (txt, id, note) { return '<div class="ncmd"><code id="' + id + '">' + esc(txt) + '</code><button class="btn q" data-copy="' + id + '">Copy</button></div>' + (note ? '<p class="note hnote">' + esc(note) + '</p>' : ''); };
     var act = p.acts.map(function (a, k) { return cp(a.v, 'hc-' + i + '-' + k, a.k === 'say' ? (p.tab ? 'Paste it in the ' + (p.tab === 'BUILD' ? 'Build' : 'Plan') + ' tab.' : 'Type it.') : (p.where === 'At the laptop' ? 'On the laptop.' : 'In a plain Terminal on the Mac mini.')); }).join('');
