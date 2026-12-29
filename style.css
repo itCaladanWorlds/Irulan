@@ -444,3 +444,11 @@ details.bgate>summary .bgt{order:1;flex:1 1 calc(100% - 44px)}details.bgate>summ
 /* Step bar: yellow is his attention. Built-but-not-in is plain yellow; waiting on him is yellow with stripes, so the two still read apart */
 .segbar .r,.legend i.r{background:var(--warn)}
 .segbar .w,.legend i.w{background:repeating-linear-gradient(135deg,var(--warn) 0 3px,color-mix(in srgb,var(--warn) 45%,var(--surface)) 3px 6px)}
+/* One meaning per colour, the same in the step bar, the task tags and the sidebar: green done, striped yellow built but not in,
+   blue being built, cyan ready or planned, plain yellow needs him, grey parked */
+.segbar .w,.legend i.w{background:var(--warn)}
+.segbar .r,.legend i.r,.tagl.review:before{background:repeating-linear-gradient(135deg,var(--warn) 0 3px,color-mix(in srgb,var(--warn) 45%,var(--surface)) 3px 6px)}
+.tagl.review{color:color-mix(in srgb,var(--warn) 75%,var(--ink));background:color-mix(in srgb,var(--warn) 16%,transparent)}.tagl.review:before{border-color:transparent;width:9px;height:9px}
+.tagl.ready{color:color-mix(in srgb,var(--s4) 80%,var(--ink));background:color-mix(in srgb,var(--s4) 15%,transparent)}.tagl.ready:before{background:var(--s4);border-color:var(--s4)}
+.tagl.parked{color:var(--ink2);background:var(--tint)}.tagl.parked:before{background:var(--s0);border-color:var(--s0)}
+.sh-now{--c:var(--s5)}.sh-done{--c:var(--good)}.sh-built{--c:var(--warn)}.sh-planned{--c:var(--s4)}.sh-decisions{--c:var(--s1)}.sh-research{--c:var(--s2)}.sh-rules,.sh-archive{--c:var(--s0)}

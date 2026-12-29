@@ -81,7 +81,8 @@
     return order.map(function (s) { return { name: s, pages: by[s] }; });
   }
   /* A shelf keeps one colour everywhere (rail, cards, rows, breadcrumb): the five series colours, in shelf order. The Wiki has no dot in the rail, so it stays grey. */
-  function hue(name) { if (name === 'Wiki') return ''; var i = -1; shelves().some(function (s, k) { if (s.name === name) { i = k; return true; } }); return i < 0 ? '' : ' c' + (i % 5 + 1); }
+  var SHELFHUE = { Now: 'now', Done: 'done', Built: 'built', Planned: 'planned', Decisions: 'decisions', Research: 'research', 'Agent rules': 'rules', Archive: 'archive' };
+  function hue(name) { if (name === 'Wiki') return ''; if (SHELFHUE[name]) return ' sh-' + SHELFHUE[name]; var i = -1; shelves().some(function (s, k) { if (s.name === name) { i = k; return true; } }); return i < 0 ? '' : ' c' + (i % 5 + 1); }
   function tag(name) { var c = hue(name); return '<span class="tag' + (c || ' plain') + '">' + esc(name) + '</span>'; }
   function ico(d) { return '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="' + d + '" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>'; }
   var CHEV = 'M6 4l4 4-4 4';
@@ -463,7 +464,7 @@
   }
   /* ---------- steps: every task of each step, as a list ----------
      Task status has one home, Mentat's tables (work.items, work.deps). This page only reads them and shows a tag per task. */
-  var TAG = { review: ['Built, not in yet', 'doing'], doing: ['Being built', 'doing'], waiting: ['Waiting on you', 'waiting'], machine: ['Needs you at a machine', 'waiting'], answered: ['Answered by you', 'doing'], held: ['Waiting', 'todo'], parked: ['Parked', 'todo'], ready: ['Ready to start', 'ready'], blocked: ['To do', 'todo'], done: ['Done', 'done'] };
+  var TAG = { review: ['Built, not in yet', 'review'], doing: ['Being built', 'doing'], waiting: ['Waiting on you', 'waiting'], machine: ['Needs you at a machine', 'waiting'], answered: ['Answered by you', 'doing'], held: ['Waiting', 'todo'], parked: ['Parked', 'parked'], ready: ['Ready to start', 'ready'], blocked: ['To do', 'todo'], done: ['Done', 'done'] };
   var ORDER = { waiting: 0, machine: 0, doing: 1, review: 1, answered: 1, ready: 2, held: 3, blocked: 3, parked: 3, done: 4 };
   /* Mentat has one status "waiting" for four different things. Every view tells them apart the same way, so that "waiting on you"
      means the same on Today and under Steps: a question he has not answered. */
