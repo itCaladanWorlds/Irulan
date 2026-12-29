@@ -367,13 +367,17 @@
           // By hand: cards he can act on at once, soonest first; what has no hurry is folded under them.
           (function () {
             if (!mach.length) return '';
-            var keys = mach.map(function (i) { return answerKey(mine[i]); }), openKey = handOpen === '' ? '' : keys.indexOf(handOpen) >= 0 ? handOpen : null;
-            var one = function (i) { return mine[i].asked === 'hands' ? handCard(mine[i], i, openKey === answerKey(mine[i])) : needRow(mine[i], i, false, true); };
+            // The same shape as the decisions above: one card in front, the rest as one-line rows under "Then"; a tap on a row brings it forward.
             var parts = mach.map(function (i) { return { i: i, p: mine[i].asked === 'hands' ? handParts(mine[i]) : { when: 'now', calm: false } }; });
             var soon = parts.filter(function (x) { return !x.p.calm; }).sort(function (a, b) { return (a.p.when ? 0 : 1) - (b.p.when ? 0 : 1); }), calm = parts.filter(function (x) { return x.p.calm; });
-            if (openKey === null) { var fh = soon.filter(function (x) { return mine[x.i].asked === 'hands'; })[0]; if (fh) openKey = answerKey(mine[fh.i]); }
-            return '<div class="nhands"><h3>By hand <span class="note">' + soon.length + (calm.length ? ', and ' + calm.length + ' with no hurry' : '') + '</span></h3>' + soon.map(function (x) { return one(x.i); }).join('') +
-              (calm.length ? '<details class="parked nmachs"><summary>No hurry: ' + calm.length + '</summary>' + calm.map(function (x) { return one(x.i); }).join('') + '</details>' : '') + '</div>';
+            var all = soon.concat(calm), at = 0; all.forEach(function (x, n) { if (answerKey(mine[x.i]) === handOpen) at = n; });
+            var c = all[at], card = mine[c.i].asked === 'hands' ? handCard(mine[c.i], c.i) : needRow(mine[c.i], c.i, false, true);
+            var rowOf = function (x) { var t = mine[x.i], ti = t.asked === 'hands' ? handParts(t).title : qOf(t); return '<button type="button" class="nrow" data-hfocus="' + x.i + '"><span>' + esc(ti) + '</span>' + (x.p.when && x.p.when !== 'now' ? '<em class="hwhen">' + esc(x.p.when) + '</em>' : '') + '<i>›</i></button>'; };
+            var rs = soon.filter(function (x) { return x !== c; }), rc = calm.filter(function (x) { return x !== c; });
+            return '<div class="nhands"><h3>By hand <span class="note">' + soon.length + (calm.length ? ', and ' + calm.length + ' with no hurry' : '') + '</span></h3>' +
+              '<div class="nfocus hfocus"><div class="nstep">By hand ' + (at + 1) + ' of ' + all.length + '</div>' + card + '</div>' +
+              (rs.length ? '<div class="nqueue"><div class="lab">Then</div>' + rs.map(rowOf).join('') + '</div>' : '') +
+              (rc.length ? '<div class="nqueue"><div class="lab">No hurry</div>' + rc.map(rowOf).join('') + '</div>' : '') + '</div>';
           })() +
           (raw.length ? '<details class="parked nmachs"><summary>Not ready for you: ' + raw.length + ' (PLAN has not written them plainly yet)</summary><p class="note">A question belongs in your list only with three plain lines: how it is now, what changes, what it means for you. These lack them. You can still answer one here if you know it.</p>' + raw.map(function (i) { return '<details class="nmach"><summary><span>' + esc(qOf(mine[i])) + '</span></summary>' + needRow(mine[i], i, false, true) + '</details>'; }).join('') + '</details>' : '') +
           (done.length ? '<details class="parked"><summary>Answered by you, PLAN is picking ' + (done.length === 1 ? 'it' : 'them') + ' up: ' + done.length + '</summary>' + done.map(function (i) { var t = mine[i], a = ansOf(t); return t.asked === 'hands' && a ? '<div class="ncard k-hands hcard"><p class="nq">' + esc(handParts(t).title) + '</p><p class="ndone">You said: <b>' + esc(a.ans) + '</b>' + (a.note ? ', “' + esc(a.note) + '”' : '') + '. <button class="lnk" data-again="' + i + '">Reopen</button></p></div>' : needRow(t, i, false, true); }).join('') + '</details>' : '');   // parked work is not shown here: it needs nothing from him and has its place under Steps
@@ -400,6 +404,7 @@
           flushOutbox(); }
         needsRedraw = drawNeeds; needsInit($('needs'), mine, drawNeeds); decisions(mine); showSend();
         $('needs').querySelectorAll('[data-focus]').forEach(function (b) { b.addEventListener('click', function () { needFocus = answerKey(mine[+b.getAttribute('data-focus')]); drawNeeds(); var f = $('needs').querySelector('.nfocus'); if (f) f.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }); });
+        $('needs').querySelectorAll('[data-hfocus]').forEach(function (b) { b.addEventListener('click', function () { handOpen = answerKey(mine[+b.getAttribute('data-hfocus')]); drawNeeds(); var f = $('needs').querySelector('.hfocus'); if (f) { f.classList.add('nin'); f.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } }); });
         $('needs').querySelectorAll('[data-skip]').forEach(function (b) { b.addEventListener('click', function () { var k = answerKey(mine[+b.getAttribute('data-skip')]); needLater = needLater.filter(function (x) { return x !== k; }).concat([k]); needFocus = null; drawNeeds(); }); });
       }
       /* Two guards against finished work piling up unseen (Eugenio, 27 December 2026):
@@ -1094,18 +1099,17 @@
     return { title: title, when: when, where: where, tab: tabName, acts: acts, steps: steps, right: right, why: why, page: page, pageName: lk ? lk[1] : '', full: plain(more), calm: /\bno hurry\b|when you are home|\bany day\b|not urgent|can wait/i.test(all) };
   }
   var handOpen = null;
-  function handCard(t, i, open) {
+  function handCard(t, i) {
     var p = handParts(t), cp = function (txt, id, note) { return '<div class="ncmd"><code id="' + id + '">' + esc(txt) + '</code><button class="btn q" data-copy="' + id + '">Copy</button></div>' + (note ? '<p class="note hnote">' + esc(note) + '</p>' : ''); };
     var act = p.acts.map(function (a, k) { return cp(a.v, 'hc-' + i + '-' + k, a.k === 'say' ? (p.tab ? 'Paste it in the ' + (p.tab === 'BUILD' ? 'Build' : 'Plan') + ' tab.' : 'Type it.') : (p.where === 'At the laptop' ? 'On the laptop.' : 'In a plain Terminal on the Mac mini.')); }).join('');
     var steps = p.steps.length ? '<ol class="hsteps">' + p.steps.slice(0, 4).map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ol>' + (p.steps.length > 4 ? '<details class="hmore"><summary>' + (p.steps.length - 4) + ' more steps</summary><ol class="hsteps" start="5">' + p.steps.slice(4).map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ol></details>' : '') : '';
-    // One line each; opening one closes the others (the shared name does that), so the list stays short.
-    return '<details class="ncard k-hands hcard" name="byhand" data-hk="' + esc(answerKey(t)) + '"' + (open ? ' open' : '') + '><summary><span class="nk">' + esc(p.where) + '</span>' + (p.when ? '<span class="hwhen">' + esc(p.when) + '</span>' : '') +
-      '<span class="hq">' + esc(p.title) + '</span><i class="hchev">›</i></summary>' + (p.why ? '<p class="nlead">' + esc(p.why) + '</p>' : '') + act + steps +
+        return '<div class="ncard k-hands hcard"><div class="nctx"><span class="nk">' + esc(p.where) + '</span>' + (p.when ? '<span class="hwhen">' + esc(p.when) + '</span>' : '') + '</div>' +
+      '<p class="nq">' + esc(p.title) + '</p>' + (p.why ? '<p class="nlead">' + esc(p.why) + '</p>' : '') + act + steps +
       (p.right ? '<p class="note hnote"><b>Right when:</b> ' + esc(p.right) + '</p>' : '') +
       // He closes a card himself: done, or not needed. Either is an answer sent to PLAN like any other, so PLAN takes the line
       // out of the list; the card is not merely hidden on this screen.
       '<div class="nact hact"><button class="btn q" data-ans="done" data-i="' + i + '">Done</button><button class="btn q" data-ans="not needed" data-i="' + i + '">Not needed</button></div>' +
-      '<details class="hmore"><summary>The whole text</summary><p>' + esc(p.full) + '</p>' + (p.page ? '<p><a href="' + link(p.page) + '">' + esc(p.pageName || 'Open the page') + '</a></p>' : '') + '</details></details>';
+      '<details class="hmore"><summary>The whole text</summary><p>' + esc(p.full) + '</p>' + (p.page ? '<p><a href="' + link(p.page) + '">' + esc(p.pageName || 'Open the page') + '</a></p>' : '') + '</details></div>';
   }
   function needRow(t, i, inTask, last) {
     var id = briefId(t), b = id && pathFor('tasks/alpha/' + id + '-'), k = askKind(t), s = shortOf(t), act = '';
@@ -1230,8 +1234,6 @@
     el.querySelectorAll('[data-write]').forEach(function (b) { b.addEventListener('click', function () { var i = +b.getAttribute('data-write'); chose(i, 'write'); $('nw-' + i).hidden = false; $('nw-' + i).removeAttribute('data-no'); $('nt-' + i).focus(); msg(i, ''); }); });
     el.querySelectorAll('[data-cancel]').forEach(function (b) { b.addEventListener('click', function () { var i = +b.getAttribute('data-cancel'); chose(i, 'yes'); $('nw-' + i).hidden = true; msg(i, ''); }); });
     el.querySelectorAll('[data-send]').forEach(function (b) { b.addEventListener('click', function () { var i = +b.getAttribute('data-send'), v = $('nt-' + i).value.trim(), no = $('nw-' + i).hasAttribute('data-no'); if (!v) return msg(i, no ? 'Say why first.' : 'Write your answer first.'); send(i, no ? 'no' : 'answer', v); }); });
-    // Which by-hand card is open is remembered across the list's own refreshes ('' means he closed them all).
-    el.querySelectorAll('details.hcard').forEach(function (d) { d.addEventListener('toggle', function () { var k = d.getAttribute('data-hk'); if (d.open) handOpen = k; else if (handOpen === k) handOpen = ''; }); });
     el.querySelectorAll('[data-again]').forEach(function (b) { b.addEventListener('click', function () { var t = mine[+b.getAttribute('data-again')]; reopened[answerKey(t)] = 1; try { var a = answered(); delete a[answerKey(t)]; localStorage.setItem('irulan.answered', JSON.stringify(a)); } catch (e) {} if (after) after(); else if (refreshNow) refreshNow(); }); });
   }
 
