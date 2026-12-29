@@ -199,7 +199,6 @@
       '<a class="it' + (on === 'home' ? ' on' : '') + '" href="#/">' + ico(ICON.home) + 'Today</a><a class="it' + (on === 'steps' ? ' on' : '') + '" href="#/step" title="Every task of each step: done, being built, still to do">' + ico(ICON.steps) + 'Steps</a>';
     // The wiki is one item, like Home and Steps, so the plan and reference shelves never move down as it grows; its chapters are listed on the wiki pages.
     h += '<a class="it' + (on === 'bench' ? ' on' : '') + '" href="#/bench">' + ico(ICON.bench) + 'Benchmarks</a>';
-    var fl = flamePage(); if (fl) h += '<a class="it' + (on === 'flame' ? ' on' : '') + '" href="' + link(fl.path) + '">' + ico(ICON.bench) + 'Flame charts</a>';
     h += '<a class="it' + (on === 'looks' ? ' on' : '') + '" href="#/looks" title="Pictures that need your eye: look, then press Good or Needs work">' + ico(ICON.looks) + 'Looks<span id="looks-n" class="ln"></span></a>';
     var w = wiki();
     if (w.root || w.chapters.length) h += '<a class="it' + (on === 'Wiki' ? ' on' : '') + '" href="' + (w.root ? link(w.root.path) : link(w.chapters[0].path)) + '" title="' + esc(NOTE.Wiki) + '">' + ico(ICON.wiki) + 'Wiki</a>';
@@ -609,7 +608,7 @@
     rpc('irulan_page', { path: path }).then(function (p) {
       if (!p) return missing();
       if (p.shelf === 'Wiki') return guide(p, frag);
-      var flp = flamePage(); rail(flp && flp.path === p.path ? 'flame' : p.shelf);
+      rail(p.shelf);
       var r = render(p), asks = Looks.isLook(p.path) && Looks.asks(p.body);
       $('view').innerHTML = '<div class="bar"><a class="meta" href="#/shelf/' + encodeURIComponent(p.shelf) + '">' + tag(p.shelf) + '</a><span class="meta">›</span><span class="meta" id="pid">' + (idOf(p.path) ? '<span class="pchip">' + esc(idOf(p.path)) + '</span> ' + kindOf(p.path) : esc(p.path)) + '</span><span class="meta">· changed ' + esc(when(p.changed_at)) + '</span></div>' +
         (asks ? lookHint(p) : '') + '<div id="reqs"></div><div id="tool"></div>' +
@@ -843,10 +842,19 @@
         h += '<tr><td>' + esc(last.metric) + '</td><td>' + esc(last.machine) + '</td><td>' + esc(last.target) + '</td><td><strong>' + esc(last.value) + ' ' + esc(last.unit) + '</strong><div class="note">' + esc(last.date) + '</div></td><td><span class="pill ' + (ok === 'yes' || ok === 'no' ? ok : '') + '">' + ({ yes: 'Met', no: 'Missed' }[ok] || '?') + '</span></td><td class="note hist" data-v="' + esc(rows.slice(-8).map(function (r) { return r.value; }).join(',')) + '" data-t="' + esc(String(last.target || '').replace(/[^0-9.\-]/g, '')) + '">' + esc(rows.slice(-8).map(function (r) { return r.value; }).join(' → ')) + '</td><td>' + esc(last.brief) + '</td></tr>'; });
       h += '</tbody></table></div></div>';
     });
-    // Where the time goes: the speed pages of the plan (flame charts and their verdicts), newest first.
-    var speed = state.index.pages.filter(function (q) { return q.path.indexOf('docs/checks/speed/') === 0; }).sort(function (x, y) { return x.changed_at < y.changed_at ? 1 : -1; });
-    if (speed.length) h += '<h2 class="glab">Where the time goes</h2><div class="card rows mrows">' + speed.map(function (q) { return '<a href="' + link(q.path) + '"><i class="dot"></i><b>' + esc(q.title) + '</b><span class="note">' + esc(when(q.changed_at)) + '</span>' + (q.summary ? '<span class="s">' + esc(q.summary.length > 170 ? q.summary.slice(0, 168) + '…' : q.summary) + '</span>' : '') + '</a>'; }).join('') + '</div>';
+    // Where the time goes: the flame chart of the newest speed run is part of this page, drawn from its plan page; the pages
+    // with the numbers and verdicts behind it are linked under it.
+    var speed = state.index.pages.filter(function (q) { return q.path.indexOf('docs/checks/speed/') === 0; }).sort(function (x, y) { return x.changed_at < y.changed_at ? 1 : -1; }), flp = flamePage();
+    if (speed.length) h += '<h2 class="glab" id="time">Where the time goes</h2>' + (flp ? '<div class="card" id="benchflame"><p class="note">Reading the chart…</p></div>' : '') +
+      '<div class="card rows mrows">' + speed.map(function (q) { return '<a href="' + link(q.path) + '"><i class="dot"></i><b>' + esc(q.title) + '</b><span class="note">' + esc(when(q.changed_at)) + '</span></a>'; }).join('') + '</div>';
     $('view').innerHTML = h;
+    if (flp && window.Diagrams) rpc('irulan_page', { path: flp.path }).then(function (p) {
+      var box = $('benchflame'); if (!box || !p) return; box.textContent = '';
+      var blocks = String(p.body || '').match(/```flame\n[\s\S]*?\n```/g) || [];
+      if (!blocks.length) { box.hidden = true; return; }
+      blocks.forEach(function (b) { var pre = document.createElement('pre'), code = document.createElement('code'); code.className = 'language-flame'; code.textContent = b.replace(/^```flame\n/, '').replace(/\n```$/, ''); pre.appendChild(code); box.appendChild(pre); });
+      Diagrams.enhance(box, {});
+    }).catch(function () { var box = $('benchflame'); if (box) box.hidden = true; });
     if (window.Diagrams) $('view').querySelectorAll('td.hist').forEach(function (td) { var sp = Diagrams.spark(td.getAttribute('data-v').split(','), parseFloat(td.getAttribute('data-t'))); if (sp) { td.textContent = ''; td.appendChild(sp); td.title = td.getAttribute('data-v').split(',').join(' → '); } });
   }
   /* ---------- More (phones): everything the side menu holds besides Home, Steps and the wiki ---------- */
@@ -860,7 +868,7 @@
       if (!rows.length) return;
       h += '<h2 class="glab">' + esc(g[0]) + '</h2><div class="card rows mrows">' + rows.map(function (n) { return row('#/shelf/' + encodeURIComponent(n), '<i class="dot' + hue(n) + '"></i>', n, by[n] ? by[n].pages.length : 0, NOTE[n]); }).join('') + '</div>';
     });
-    h += '<h2 class="glab">Numbers</h2><div class="card rows mrows">' + row('#/bench', '<i class="dot"></i>', 'Benchmarks', null, 'The gate numbers measured so far.') + (flamePage() ? row(link(flamePage().path), '<i class="dot"></i>', 'Flame charts', null, 'Where the time goes, drawn from the last speed run.') : '') + row('#/looks', '<i class="dot"></i>', 'Looks', null, 'Pictures that need your eye: Good or Needs work.') + '</div>';
+    h += '<h2 class="glab">Numbers</h2><div class="card rows mrows">' + row('#/bench', '<i class="dot"></i>', 'Benchmarks', null, 'The gate numbers measured so far.') + row('#/looks', '<i class="dot"></i>', 'Looks', null, 'Pictures that need your eye: Good or Needs work.') + '</div>';
     var u = state.user || '';
     h += '<div class="mwho"><span class="note">Signed in as ' + esc(u) + '</span><button class="btn q" id="out2">Sign out</button></div>';
     $('view').innerHTML = h;

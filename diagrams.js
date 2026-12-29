@@ -374,11 +374,11 @@
     box.className = 'dg dg-flame'; box.textContent = '';
     if (opts.title) box.appendChild(h('div', 'dg-title', opts.title));
     // Row 1: where you are, and the way back.  Row 2: find and filters.
-    var lanesBar = h('div', 'dg-fllanes'), nav = h('div', 'dg-flnav'), up = btn('dg-flup', '← Back'), crumb = h('div', 'dg-flcrumb'); nav.appendChild(up); nav.appendChild(crumb);
+    var lanesBar = h('div', 'chips dg-fllanes'), nav = h('div', 'dg-flnav'), up = btn('btn q', '← Back'), crumb = h('div', 'dg-flcrumb'); nav.appendChild(up); nav.appendChild(crumb);
     var tools = h('div', 'dg-fltools'), findBox = h('div', 'dg-flfind'), find = h('input'), sug = h('div', 'dg-flsug'), found = h('span', 'dg-flfound');
     find.type = 'search'; find.placeholder = 'Find: a name or plain words'; find.setAttribute('aria-label', 'Find a block by its name or by plain words'); find.setAttribute('autocomplete', 'off'); sug.hidden = true;
     findBox.appendChild(find); findBox.appendChild(sug);
-    var fW = btn('dg-flchip on', 'Waiting'), fX = btn('dg-flchip', 'Our code only'); fW.setAttribute('aria-pressed', 'true'); fX.setAttribute('aria-pressed', 'false');
+    var fW = btn('btn q', 'Waiting'), fX = btn('btn q', 'Our code only'); fW.setAttribute('aria-pressed', 'true'); fX.setAttribute('aria-pressed', 'false');
     fW.insertBefore(h('i', 'fl-w'), fW.firstChild); fX.insertBefore(h('i', 'fl-x'), fX.firstChild);
     tools.appendChild(findBox); tools.appendChild(found); tools.appendChild(h('span', 'sp')); tools.appendChild(fW); tools.appendChild(fX);
     var wrap = h('div', 'dg-flwrap'), hint = h('p', 'dg-flhint'), panel = h('div', 'dg-flpanel'); panel.setAttribute('aria-live', 'polite');
@@ -396,8 +396,8 @@
       var path = []; for (var a = zoom; a; a = a.up) path.unshift(a);
       // With lanes (the threads) the first step is a row of chips: one press from anywhere to any of them.
       if (lanes.length) {
-        var all = btn('dg-flchip' + (zoom === top ? ' on' : ''), 'All'); all.addEventListener('click', function () { go(top); }); lanesBar.appendChild(all);
-        lanes.forEach(function (l) { var b = btn('dg-flchip' + (inside(zoom, l) ? ' on' : ''), l.label); b.title = l.name + ' · ' + fmt(l.total); b.addEventListener('click', function () { go(l); }); lanesBar.appendChild(b); });
+        var all = h('a', zoom === top ? 'on' : null, 'All'); all.href = '#'; all.addEventListener('click', function (e) { e.preventDefault(); go(top); }); lanesBar.appendChild(all);
+        lanes.forEach(function (l) { var b = h('a', inside(zoom, l) ? 'on' : null, l.label); b.href = '#'; b.title = l.name + ' · ' + fmt(l.total); b.addEventListener('click', function (e) { e.preventDefault(); go(l); }); lanesBar.appendChild(b); });
         path = path.slice(1);
       } else path = path.slice(zoom === top ? 1 : 0);
       nav.hidden = path.length < 2;
@@ -428,7 +428,7 @@
       A.appendChild(dl);
       if (!n.list.length) { B.appendChild(h('p', 'note', 'Nothing is measured inside this one.')); return; }
       // "Costs most": every block inside, by its own work, wherever it sits. "Directly inside": the next level only.
-      var seg = h('div', 'dg-flseg'), sC = btn(listMode === 'cost' ? 'on' : '', 'Costs most'), sD = btn(listMode === 'direct' ? 'on' : '', 'Directly inside'); seg.appendChild(sC); seg.appendChild(sD); B.appendChild(seg);
+      var seg = h('div', 'seg2 dg-flseg'), sC = btn('btn q', 'Costs most'), sD = btn('btn q', 'Directly inside'); sC.setAttribute('aria-pressed', listMode === 'cost'); sD.setAttribute('aria-pressed', listMode === 'direct'); seg.setAttribute('role', 'group'); seg.setAttribute('aria-label', 'What to list'); seg.appendChild(sC); seg.appendChild(sD); B.appendChild(seg);
       sC.addEventListener('click', function () { listMode = 'cost'; detail(over); }); sD.addEventListener('click', function () { listMode = 'direct'; detail(over); });
       var list;
       if (listMode === 'direct') list = n.list.map(function (c) { return { node: c, v: size(c) }; }).filter(function (r) { return r.v > 0; }).sort(function (a, b) { return b.v - a.v; });
@@ -486,9 +486,10 @@
     find.addEventListener('input', function () { q = find.value.trim(); draw(); suggest(); });
     find.addEventListener('focus', suggest); find.addEventListener('blur', function () { setTimeout(function () { sug.hidden = true; }, 120); });
     find.addEventListener('keydown', function (e) { if (e.key === 'Escape') { find.value = q = ''; sug.hidden = true; draw(); } });
-    fW.addEventListener('click', function () { show.w = !show.w; fW.className = 'dg-flchip' + (show.w ? ' on' : ''); fW.setAttribute('aria-pressed', show.w); if (!size(zoom)) zoom = top; draw(true); detail(); trail(); });
-    fX.addEventListener('click', function () { show.oursOnly = !show.oursOnly; fX.className = 'dg-flchip' + (show.oursOnly ? ' on' : ''); fX.setAttribute('aria-pressed', show.oursOnly); if (!size(zoom)) zoom = top; draw(true); detail(); trail(); });
+    fW.addEventListener('click', function () { show.w = !show.w; fW.setAttribute('aria-pressed', show.w); if (!size(zoom)) zoom = top; draw(true); detail(); trail(); });
+    fX.addEventListener('click', function () { show.oursOnly = !show.oursOnly; fX.setAttribute('aria-pressed', show.oursOnly); if (!size(zoom)) zoom = top; draw(true); detail(); trail(); });
     up.addEventListener('click', function () { go(zoom.up || top); });
+    box.addEventListener('keydown', function (e) { if (e.key === 'Escape' && e.target !== find && zoom !== top) { e.preventDefault(); go(zoom.up || top); } });
     requestAnimationFrame(function () { draw(); detail(); trail(); });
     if (root.ResizeObserver) new ResizeObserver(function () { if (Math.floor(wrap.clientWidth) !== lastW) draw(); }).observe(wrap);
     box._flame = { name: top.name, total: top.total, unit: unit, fmt: fmt, kids: top.list.map(function (c) { return { name: c.label, total: c.total, kind: c.kind, node: c }; }), warm: warm, open: function (node) { go(node || top); box.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' }); } };

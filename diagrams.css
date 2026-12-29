@@ -89,21 +89,18 @@ a.dg-node:hover{border-color:var(--accent);box-shadow:var(--shadow-2);text-decor
 
 /* flame chart: a tool, not a picture. Where you are, find and filters, the chart, then the block you point at. */
 .dg-flame [hidden]{display:none!important}
-.dg-fllanes{display:flex;gap:6px;margin:0 0 10px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}.dg-fllanes::-webkit-scrollbar{display:none}.dg-fllanes .dg-flchip,.dg-flup{flex:0 0 auto}
+.dg-flame .dg-fllanes{flex-wrap:nowrap;margin:0 0 10px;overflow-x:auto;scrollbar-width:none}.dg-fllanes::-webkit-scrollbar{display:none}.dg-fllanes a{flex:0 0 auto;font-size:13px;padding:6px 12px}.dg-fllanes a:hover{text-decoration:none}.dg-flnav .btn{flex:0 0 auto}
+.dg-fltools .btn{gap:6px}.dg-fltools .btn i{width:9px;height:9px;border-radius:2px;display:inline-block}.dg-flseg{margin:0 0 8px}
 .dg-flnav{display:flex;align-items:flex-start;gap:10px;margin:0 0 8px}
-.dg-flup{height:32px;padding:0 12px;border:1px solid var(--line-strong);border-radius:var(--r-sm);background:var(--surface);color:var(--ink);font:600 12.5px var(--font);cursor:pointer;white-space:nowrap}
 .dg-flcrumb{display:flex;flex-wrap:wrap;align-items:center;gap:2px 4px;font-size:12.5px;min-width:0;padding-top:4px}
-.dg-flcrumb>button:not(.dg-flchip){border:0;background:none;padding:4px 4px;border-radius:4px;color:var(--accent);font:500 12.5px var(--font);cursor:pointer}
-.dg-flcrumb>button.on:not(.dg-flchip){color:var(--ink);font-weight:600}
+.dg-flcrumb>button{border:0;background:none;padding:4px 4px;border-radius:4px;color:var(--accent);font:500 12.5px var(--font);cursor:pointer}
+.dg-flcrumb>button.on{color:var(--ink);font-weight:600}
 .dg-flcrumb i{color:var(--muted);font-style:normal}
-.dg-flchip{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border:1px solid var(--line-strong);border-radius:999px;background:var(--surface);color:var(--ink2);font:600 12.5px var(--font);cursor:pointer;white-space:nowrap}
-.dg-flchip.on{background:var(--ink);border-color:var(--ink);color:var(--surface)}
-.dg-flchip i{width:9px;height:9px;border-radius:2px;display:inline-block}
 .dg-fltools{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 10px}
 .dg-fltools .sp{flex:1}
 .dg-flfind{position:relative;flex:1 1 240px;max-width:340px;min-width:0}
-.dg-flfind input{width:100%;height:36px;padding:0 12px;border:1px solid var(--line-strong);border-radius:var(--r-sm);background:var(--surface);color:var(--ink);font:500 13.5px var(--font)}
-.dg-flsug{position:absolute;z-index:5;left:0;right:0;top:40px;background:var(--surface);border:1px solid var(--line-strong);border-radius:var(--r-sm);box-shadow:0 8px 24px rgb(0 0 0/.14);padding:4px;display:flex;flex-direction:column}
+.dg-flfind input{width:100%;box-sizing:border-box;height:32px;padding:0 11px;border:1px solid var(--line-strong);border-radius:var(--r);background:var(--surface);color:var(--ink);font:500 13px var(--font)}
+.dg-flsug{position:absolute;z-index:5;left:0;right:0;top:36px;background:var(--surface);border:1px solid var(--line-strong);border-radius:var(--r-sm);box-shadow:0 8px 24px rgb(0 0 0/.14);padding:4px;display:flex;flex-direction:column}
 .dg-flsug button{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 10px;border:0;background:none;padding:7px 8px;border-radius:6px;text-align:left;cursor:pointer;color:var(--ink);font:500 13px var(--font)}
 .dg-flsug button:hover,.dg-flsug button:focus-visible{background:var(--tint)}
 .dg-flsug .n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dg-flsug .v{color:var(--ink2);font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -136,10 +133,6 @@ a.dg-node:hover{border-color:var(--accent);box-shadow:var(--shadow-2);text-decor
 .dg-flpanel .say{margin:6px 0 0;font-size:13px;color:var(--ink2)}
 .dg-flpanel dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px;margin:12px 0 0}
 .dg-flpanel dt{font-size:11px;color:var(--muted)}.dg-flpanel dd{margin:0;font:600 15px var(--font);color:var(--ink);font-variant-numeric:tabular-nums}
-.dg-flseg{display:inline-flex;border:1px solid var(--line-strong);border-radius:var(--r-sm);overflow:hidden;margin:0 0 8px}
-.dg-flseg button{height:30px;padding:0 12px;border:0;background:var(--surface);color:var(--ink2);font:600 12px var(--font);cursor:pointer}
-.dg-flseg button+button{border-left:1px solid var(--line-strong)}
-.dg-flseg button.on{background:var(--ink);color:var(--surface)}
 .dg-flrows{display:flex;flex-direction:column;gap:2px}
 .dg-flrows button{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;align-items:baseline;border:0;background:none;padding:7px 6px;border-radius:6px;cursor:pointer;text-align:left;color:var(--ink);font:500 13px var(--font)}
 .dg-flrows button:hover,.dg-flrows button:focus-visible{background:var(--tint)}
