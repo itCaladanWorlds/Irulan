@@ -314,7 +314,7 @@
         return true;
       });
       mine.sort(function (x, y) { return KORD[askKind(x).k] - KORD[askKind(y).k] || idNum(briefId(x)) - idNum(briefId(y)); });
-      var isDone = function (t) { return askKind(t).k === 'ask' && !!ansOf(t); };
+      var isDone = function (t) { return (askKind(t).k === 'ask' || t.asked === 'hands') && !!ansOf(t); };
       var parkedHtml = parked.length ? '<details class="parked"><summary>Parked, can wait: ' + parked.length + '</summary><div class="card rows mrows">' + parked.map(function (t) { var id = briefId(t), b = id && pathFor('tasks/alpha/' + id + '-'); return '<a href="' + (b ? link(b) : '#/') + '"><i class="dot"></i><b>' + esc(id) + '</b><span class="s">' + esc((t.title || '').replace(new RegExp('^' + id + '\\s+'), '').replace(new RegExp('^' + id + '\\s+—\\s+'), '')) + '</span></a>'; }).join('') + '</div></details>' : '';
       // Decisions come one at a time, the rest as a short queue; what needs a machine is folded below, since it cannot be done from here.
       function drawNeeds() {
@@ -325,7 +325,7 @@
         // "Later" sends a decision to the end of the line; it comes back after everything else has had its turn.
         var laterAt = function (i) { return needLater.indexOf(answerKey(mine[i])); };
         dec = dec.filter(function (i) { return laterAt(i) < 0; }).concat(dec.filter(function (i) { return laterAt(i) >= 0; }).sort(function (a, b) { return laterAt(a) - laterAt(b); }));
-        var looks = ix.filter(function (i) { return kindOf_(i) === 'look'; }), alerts = ix.filter(function (i) { return mine[i].blocks; }), mach = ix.filter(function (i) { return /^(approve|say|hands)$/.test(kindOf_(i)) && !mine[i].blocks; });
+        var looks = ix.filter(function (i) { return kindOf_(i) === 'look'; }), alerts = ix.filter(function (i) { return mine[i].blocks && !isDone(mine[i]); }), mach = ix.filter(function (i) { return /^(approve|say|hands)$/.test(kindOf_(i)) && !mine[i].blocks && !isDone(mine[i]); });
         var cur = dec.filter(function (i) { return answerKey(mine[i]) === needFocus; })[0]; if (cur === undefined) cur = dec[0];
         var qOf = function (t) { return t.asked ? t.title : askText(t).replace(/^by hand:\s*/i, '').replace(SAY, ''); };
         if ($('todayline')) { var bld = all.filter(function (t) { return t.status === 'doing'; }).length, n = dec.length + looks.length; $('todayline').textContent = (alerts.length ? 'Work is stopped until you do ' + (alerts.length === 1 ? 'one thing' : alerts.length + ' things') + ' at a machine. ' : '') + (n ? (n === 1 ? 'One decision waits for you' : n + ' decisions wait for you') : 'No decision is waiting for you') + (bld ? ', and ' + bld + ' ' + (bld === 1 ? 'task is' : 'tasks are') + ' being built.' : '.'); }
@@ -365,7 +365,7 @@
               (calm.length ? '<details class="parked nmachs"><summary>No hurry: ' + calm.length + '</summary>' + calm.map(function (x) { return one(x.i); }).join('') + '</details>' : '') + '</div>';
           })() +
           (raw.length ? '<details class="parked nmachs"><summary>Not ready for you: ' + raw.length + ' (PLAN has not written them plainly yet)</summary><p class="note">A question belongs in your list only with three plain lines: how it is now, what changes, what it means for you. These lack them. You can still answer one here if you know it.</p>' + raw.map(function (i) { return '<details class="nmach"><summary><span>' + esc(qOf(mine[i])) + '</span></summary>' + needRow(mine[i], i, false, true) + '</details>'; }).join('') + '</details>' : '') +
-          (done.length ? '<details class="parked"><summary>Answered by you, PLAN is picking ' + (done.length === 1 ? 'it' : 'them') + ' up: ' + done.length + '</summary>' + done.map(function (i) { return needRow(mine[i], i, false, true); }).join('') + '</details>' : '');   // parked work is not shown here: it needs nothing from him and has its place under Steps
+          (done.length ? '<details class="parked"><summary>Answered by you, PLAN is picking ' + (done.length === 1 ? 'it' : 'them') + ' up: ' + done.length + '</summary>' + done.map(function (i) { var t = mine[i], a = ansOf(t); return t.asked === 'hands' && a ? '<div class="ncard k-hands hcard"><p class="nq">' + esc(handParts(t).title) + '</p><p class="ndone">You said: <b>' + esc(a.ans) + '</b>' + (a.note ? ', “' + esc(a.note) + '”' : '') + '. <button class="lnk" data-again="' + i + '">Reopen</button></p></div>' : needRow(t, i, false, true); }).join('') + '</details>' : '');   // parked work is not shown here: it needs nothing from him and has its place under Steps
         var shownKey = cur !== undefined ? answerKey(mine[cur]) : '', fc = $('needs').querySelector('.nfocus');
         if (fc && needShown !== null && shownKey !== needShown) fc.classList.add('nin');
         needShown = shownKey;
@@ -1089,6 +1089,9 @@
     return '<div class="ncard k-hands hcard"><div class="nctx"><span class="nk">' + esc(p.where) + '</span>' + (p.when ? '<span class="hwhen">' + esc(p.when) + '</span>' : '') + '</div>' +
       '<p class="nq">' + esc(p.title) + '</p>' + (p.why ? '<p class="nlead">' + esc(p.why) + '</p>' : '') + act + steps +
       (p.right ? '<p class="note hnote"><b>Right when:</b> ' + esc(p.right) + '</p>' : '') +
+      // He closes a card himself: done, or not needed. Either is an answer sent to PLAN like any other, so PLAN takes the line
+      // out of the list; the card is not merely hidden on this screen.
+      '<div class="nact hact"><button class="btn q" data-ans="done" data-i="' + i + '">Done</button><button class="btn q" data-ans="not needed" data-i="' + i + '">Not needed</button></div>' +
       '<details class="hmore"><summary>The whole text</summary><p>' + esc(p.full) + '</p>' + (p.page ? '<p><a href="' + link(p.page) + '">' + esc(p.pageName || 'Open the page') + '</a></p>' : '') + '</details></div>';
   }
   function needRow(t, i, inTask, last) {
