@@ -434,3 +434,10 @@ table.bt2 .tl{display:none}table.bt2 .c-val,table.bt2 .c-tgt{white-space:nowrap}
 .pn .btn.pv:hover{box-shadow:none}
 details.bgate>summary .bgt{order:1;flex:1 1 calc(100% - 44px)}details.bgate>summary .bchev{order:2}details.bgate>summary .bgn{order:3}details.bgate>summary .pill{order:4}
 @media (max-width:700px){table.bt2 tr.brow td.c-hist{display:none}table.bt2 tr.brow td.c-hist.hist{display:block;grid-column:1/-1;grid-row:4}}
+/* "Needs you" is yellow everywhere, the step bar included; built-but-not-in takes the palette's pink */
+:root{--need:var(--warn)}
+.needs .big.on{color:#0d1117}
+.segbar .w,.legend i.w{background:var(--warn)}
+.segbar .r,.legend i.r{background:var(--s5)}
+/* Digits have no tail, so a line box sets them a little high: the count is nudged down to the optical centre */
+.needs .big{padding:2px 7px 0}
