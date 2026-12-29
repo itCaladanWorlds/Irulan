@@ -371,9 +371,11 @@
             return '<div class="nline"><b>An approval line is ready: ' + ap.length + ' finished ' + (ap.length === 1 ? 'change waits' : 'changes wait') + ' for your password</b><span class="s">' + esc(ap.map(function (i) { return briefId(mine[i]); }).join(', ')) + '. Work built on top of them cannot go in before they do.</span>' +
               '<div class="ncmd"><code id="nc-line">' + esc(line) + '</code><button class="btn q" data-copy="nc-line">Copy</button></div><div class="nact"><button class="btn q" id="nline-run">I am running it</button><span class="s">In a plain Terminal on the Mac mini. Write "landing now" in BUILD first.</span></div></div>';
           })() +
-          (cur !== undefined ? '<div class="nfocus"><div class="nstep"><span>' + (act.indexOf(cur) + 1) + ' of ' + act.length + '</span></div>' + (mine[cur].asked === 'hands' ? handCard(mine[cur], cur) : needRow(mine[cur], cur, false, true)) +
-            '<div class="nfoot"><span class="note">Not now?</span>' + (act.length > 1 ? '<button type="button" class="btn q sm" data-skipq="' + cur + '" title="Goes to the end of this list and comes back after the others">Skip for now</button>' : '') + '<button type="button" class="btn q sm" data-ans="later" data-i="' + cur + '" title="Leaves the list on every device and comes back by itself">Later, back ' + esc(backWords(backAt(mine[cur], Date.now()))) + '</button></div></div>' : '<p class="none">Nothing is waiting for you right now.</p>') +
-          (act.length > 1 ? '<div class="nqueue"><div class="lab">Then</div>' + act.filter(function (i) { return i !== cur; }).map(function (i) { return rowOf(i); }).join('') + '</div>' : '') +
+          (cur !== undefined ? '<div class="nfocus"><div class="nstep"><span>' + (act.indexOf(cur) + 1) + ' of ' + act.length + '</span></div>' + (function () {
+              var off = (act.length > 1 ? '<button type="button" class="btn q" data-skipq="' + cur + '" title="Goes to the end of this list and comes back after the others">Skip</button>' : '') + '<button type="button" class="btn q" data-ans="later" data-i="' + cur + '" title="Leaves the list on every device and comes back by itself">Later, back ' + esc(backWords(backAt(mine[cur], Date.now()))) + '</button>';
+              return mine[cur].asked === 'hands' ? handCard(mine[cur], cur, off) : needRow(mine[cur], cur, false, true, off);
+            })() + '</div>' : '<p class="none">Nothing is waiting for you right now.</p>') +
+          (act.length > 1 ? '<div class="nqueue">' + act.filter(function (i) { return i !== cur; }).map(function (i) { return rowOf(i); }).join('') + '</div>' : '') +
           (looks.length ? '<a class="nrow nlook" href="#/looks"><span>' + (looks.length === 1 ? 'One picture to look at' : looks.length + ' pictures to look at') + ', in Content</span><i>›</i></a>' : '') +
           (later.length ? '<details class="parked nlater"' + (laterOpen ? ' open' : '') + '><summary>Later: ' + later.length + '</summary><p class="note">What you put aside comes back by itself, when its row says. What PLAN marks as no hurry stays here. Tap one to take it up now.</p>' + later.map(function (i) { return rowOf(i, true); }).join('') + '</details>' : '') +
           (raw.length ? '<details class="parked nmachs"><summary>Not ready for you: ' + raw.length + ' (PLAN has not written them plainly yet)</summary><p class="note">A question belongs in your list only with three plain lines: how it is now, what changes, what it means for you. These lack them. You can still answer one here if you know it.</p>' + raw.map(function (i) { return '<details class="nmach"><summary><span>' + esc(qOf(mine[i])) + '</span></summary>' + needRow(mine[i], i, false, true) + '</details>'; }).join('') + '</details>' : '') +
@@ -1125,7 +1127,7 @@
     return { title: title, when: when, where: where, tab: tabName, acts: acts, steps: steps, right: right, why: why, page: page, pageName: lk ? lk[1] : '', full: plain(more), calm: /\bno hurry\b|when you are home|\bany day\b|not urgent|can wait/i.test(all) };
   }
   var laterOpen = false;
-  function handCard(t, i) {
+  function handCard(t, i, off) {
     var p = handParts(t), cp = function (txt, id, note) { return '<div class="ncmd"><code id="' + id + '">' + esc(txt) + '</code><button class="btn q" data-copy="' + id + '">Copy</button></div>' + (note ? '<p class="note hnote">' + esc(note) + '</p>' : ''); };
     var act = p.acts.map(function (a, k) { return cp(a.v, 'hc-' + i + '-' + k, a.k === 'say' ? (p.tab ? 'Paste it in the ' + (p.tab === 'BUILD' ? 'Build' : 'Plan') + ' tab.' : 'Type it.') : (p.where === 'At the laptop' ? 'On the laptop.' : 'In a plain Terminal on the Mac mini.')); }).join('');
     var steps = p.steps.length ? '<ol class="hsteps">' + p.steps.slice(0, 4).map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ol>' + (p.steps.length > 4 ? '<details class="hmore"><summary>' + (p.steps.length - 4) + ' more steps</summary><ol class="hsteps" start="5">' + p.steps.slice(4).map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ol></details>' : '') : '';
@@ -1134,10 +1136,10 @@
       (p.right ? '<p class="note hnote"><b>Right when:</b> ' + esc(p.right) + '</p>' : '') +
       // He closes a card himself: done, or not needed. Either is an answer sent to PLAN like any other, so PLAN takes the line
       // out of the list; the card is not merely hidden on this screen.
-      '<div class="nact hact"><button class="btn q" data-ans="done" data-i="' + i + '">Done</button><button class="btn q" data-ans="not needed" data-i="' + i + '">Not needed</button></div>' +
+      '<div class="nact hact"><button class="btn q" data-ans="done" data-i="' + i + '">Done</button><button class="btn q" data-ans="not needed" data-i="' + i + '">Not needed</button>' + (off ? '<span class="sp"></span>' + off : '') + '</div>' +
       '<details class="hmore"><summary>The whole text</summary><p>' + esc(p.full) + '</p>' + (p.page ? '<p><a href="' + link(p.page) + '">' + esc(p.pageName || 'Open the page') + '</a></p>' : '') + '</details></div>';
   }
-  function needRow(t, i, inTask, last) {
+  function needRow(t, i, inTask, last, off) {
     var id = briefId(t), b = id && pathFor('tasks/alpha/' + id + '-'), k = askKind(t), s = shortOf(t), act = '';
     if (!s.four && t.dec) { s.four = t.dec; if (!s.adv && t.dec.advice) s.adv = t.dec.advice.replace(/[.\s]+$/, ''); }
     var q = t.asked ? t.title : askText(t).replace(/^by hand:\s*/i, ''); if (k.k === 'say' && !t.asked) q = q.replace(SAY, '').replace(/\s+$/, '');
@@ -1157,7 +1159,8 @@
       var a = ansOf(t);
       act = a ? '<p class="ndone">You answered: <b>' + esc(a.ans) + '</b>' + (a.note ? ', “' + esc(a.note) + '”' : '') + '. <button class="lnk" data-again="' + i + '">Change</button></p>'
         : '<div class="nwrite" id="nw-' + i + '"><textarea id="nt-' + i + '" rows="1" placeholder="Note (needed for a no)" aria-label="A note to go with your answer"></textarea></div>' +
-          '<div class="nact"><button class="btn" data-ans="yes" data-i="' + i + '">Yes</button><button class="btn q" data-ans="no" data-i="' + i + '">No</button>' + (!inTask && !last ? '<span class="sp"></span><button class="lnk" data-skip="' + i + '">Later ›</button>' : '') + '</div>';
+          '<div class="nact"><button class="btn" data-ans="yes" data-i="' + i + '">Yes</button><button class="btn q" data-ans="no" data-i="' + i + '">No</button>' + (off ? '<span class="sp"></span>' + off : '') + '</div>';
+      if (off && !a) off = '';
     }
     var pp = s.page && pathFor(s.page), links = (b && !inTask ? '<a href="' + link(b) + '">Open the task ' + esc(id) + '</a>' : '') + (pp ? '<a href="' + link(pp) + '">Open the page</a>' : '');
     return '<div class="ncard k-' + k.k + '"><div class="nctx"><span class="nk">' + KLAB[k.k] + '</span>' + (id && !inTask ? '<span class="nt"><b>' + esc(id) + '</b> ' + esc(name) + '</span>' : '') + '</div>' +
@@ -1166,7 +1169,7 @@
       '<div class="ndec" id="nd-' + i + '">' + (s.four ? decHtml(s.four) : '') + '</div>' +
       (!s.four && s.lead && !(k.k === 'say' && /^["“]/.test(s.lead)) ? '<p class="nlead" id="nl-' + i + '">' + esc(s.lead) + '</p>' : '') +
       (s.rest || links ? '<details class="nmore"><summary>More</summary>' + (s.rest ? '<p>' + esc(s.rest) + '</p>' : '') + (links ? '<p class="nlinks">' + links + '</p>' : '') + '</details>' : '') +
-      act + '<p class="nmsg" id="nm-' + i + '" role="status"></p></div>';
+      act + (off ? '<div class="nact noff">' + off + '</div>' : '') + '<p class="nmsg" id="nm-' + i + '" role="status"></p></div>';
   }
   function answerLine(t, ans, note, now) {
     var u = (state.user || '').split('@')[0], who = u ? u.charAt(0).toUpperCase() + u.slice(1) : 'Eugenio';

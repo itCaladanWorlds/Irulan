@@ -377,3 +377,10 @@ figure.pic.snd audio{display:block;width:100%;max-width:520px}figure.pic.snd{cur
 .btn.sm{min-height:34px;padding:0 12px;font-size:13px}
 @media (max-width:520px){.btn.sm{min-height:40px}}
 .nrow .nback{flex:none;font-style:normal;font-size:12px;color:var(--muted);white-space:nowrap}
+/* Putting a card off sits in the same row as its answer buttons, at the far end */
+.ncard .nact.noff{justify-content:flex-end}
+/* Hover and press are blue on every quiet button and row */
+.btn.q:hover{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+.btn.q:active{background:color-mix(in srgb,var(--accent) 24%,transparent)}
+.nrow:hover{background:var(--accent-soft);border-color:var(--accent)}.nrow:hover i{color:var(--accent)}
+.chip:hover{border-color:var(--accent);color:var(--accent)}
