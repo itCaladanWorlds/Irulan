@@ -885,6 +885,7 @@
      scoreboard's word: that word only changes when a gate passes, so every gate with 80 measurements still read "Not started"
      (Eugenio, 29 Dec 2026). Every number opens to its runs; the brief behind a run is a link. */
   var benchOnly = false;
+  var benchGate = '';
   function bench() {
     rail('bench');
     var site = state.index.site || {}, ms = site.measurements || [];
@@ -903,31 +904,43 @@
       if (x.rows.length) return '<span class="pill doing">In progress · ' + x.met + ' of ' + x.rows.length + ' met</span>';
       return '<span class="pill" data-gs="' + esc(x.g.gate) + '">Not started</span>';
     };
-    var h = '<h1>Benchmarks</h1>' + stamp() +
+    // The page answers three things in this order: is anything missed, where does each step stand, where does the time go.
+    // A passed step folds to one line; the step being worked on is open. On a phone each number is a small card, not a table row.
+    var day = function (d) { var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(d || '')); return m ? (+m[3]) + ' ' + ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][+m[2] - 1] : String(d || ''); };
+    var nPassed = gates.filter(function (x) { return x.passed; }).length, firstOpen = gates.filter(function (x) { return !x.passed; })[0];
+    var missedRows = []; gates.forEach(function (x) { x.rows.forEach(function (r) { if (r.ok === 'no') missedRows.push({ x: x, r: r }); }); });
+    var h = '<h1>Benchmarks</h1><p class="blead">' + (nPassed ? '<b>' + nPassed + ' of ' + gates.length + '</b> steps have passed their gate. ' : 'No step has passed its gate yet. ') +
+      (allMissed ? '<b>' + allMissed + '</b> ' + (allMissed === 1 ? 'number misses its target.' : 'numbers miss their target.') : 'Every number measured meets its target.') + '</p>' +
+      (missedRows.length && !benchOnly ? '<div class="card bmiss"><div class="k">Missed</div>' + missedRows.map(function (m) { var l = m.r.last; return '<a href="#bg-' + esc(m.x.g.gate) + '" data-open="' + esc(m.x.g.gate) + '"><b>' + esc(l.metric) + '</b><span class="bv"><strong>' + esc(l.value) + ' ' + esc(l.unit) + '</strong> against ' + esc(l.target) + '</span><span class="note">' + esc(m.x.g.gate) + ' · ' + esc(l.machine || '') + ' · ' + esc(day(l.date)) + '</span></a>'; }).join('') + '</div>' : '') +
       '<div class="chips" id="benchf"><a href="#" data-o="0"' + (benchOnly ? '' : ' class="on"') + '>All numbers</a><a href="#" data-o="1"' + (benchOnly ? ' class="on"' : '') + '>Missed only · ' + allMissed + '</a></div>';
     gates.forEach(function (x, gi) {
       var g = x.g, rows = benchOnly ? x.rows.filter(function (r) { return r.ok === 'no'; }) : x.rows;
       if (benchOnly && !rows.length) return;
-      h += '<div class="card gate-card"><div class="bar flush"><h2><a href="#/step/' + encodeURIComponent(g.gate) + '" title="The tasks of this step">' + esc(g.gate) + ' · ' + esc(g.step) + '</a></h2><span class="sp"></span>' + statePill(x) + '</div>' +
+      var open = benchOnly || x === firstOpen || (benchGate === g.gate), tally = x.rows.length ? x.rows.length + (x.rows.length === 1 ? ' number' : ' numbers') + (x.missed ? ', ' + x.missed + ' missed' : ', all met') : 'nothing measured yet';
+      h += '<details class="card gate-card bgate" id="bg-' + esc(g.gate) + '"' + (open ? ' open' : '') + '><summary><span class="bgt"><b>' + esc(g.gate) + '</b> ' + esc(g.step) + '</span><span class="note bgn">' + esc(tally) + '</span>' + statePill(x) + '<i class="bchev">›</i></summary>' +
         (gd[g.gate] ? '<p><a class="btn" href="' + link(gd[g.gate]) + '">Your review of ' + esc(g.gate) + ' is ready: open it</a></p>' : '') +
         (x.rest ? '<p class="note">' + esc(x.rest) + '</p>' : '') +
         '<p class="note">Passes when you: ' + esc(String(g.check || '').replace(/^./, function (c) { return c.toLowerCase(); })) + '</p>' +
+        '<p class="blinks"><a href="#/step/' + encodeURIComponent(g.gate) + '">The tasks of this step ›</a></p>' +
         '<details class="parked"><summary>What the gate measures</summary><p>' + esc(g.numbers) + '</p></details>';
-      if (!x.rows.length) { h += '<p class="note">Nothing measured yet.</p></div>'; return; }
-      h += '<div class="scroll"><table class="bt"><thead><tr><th>What</th><th>Latest</th><th>Target</th><th>Met</th><th>History</th></tr></thead><tbody>';
-      rows.forEach(function (r, ri) { var last = r.last, id = 'b' + gi + '-' + ri;
-        h += '<tr class="brow" data-d="' + id + '"><td><button class="lnk bopen" aria-expanded="false" aria-controls="' + id + '">' + esc(last.metric) + '</button><div class="note">' + esc(last.machine || '') + '</div></td><td><strong>' + esc(last.value) + ' ' + esc(last.unit) + '</strong><div class="note">' + esc(last.date) + '</div></td><td>' + esc(last.target) + '</td><td><span class="pill ' + (r.ok === 'yes' || r.ok === 'no' ? r.ok : '') + '">' + ({ yes: 'Met', no: 'Missed' }[r.ok] || '?') + '</span></td><td class="note hist" data-v="' + esc(r.runs.slice(-12).map(function (q) { return q.value; }).join(',')) + '" data-t="' + esc(String(last.target || '').replace(/[^0-9.\-]/g, '')) + '">' + esc(r.runs.slice(-8).map(function (q) { return q.value; }).join(' → ')) + '</td></tr>' +
+      if (!x.rows.length) { h += '</details>'; return; }
+      h += '<table class="bt bt2"><thead><tr><th>What</th><th>Latest</th><th>Target</th><th>Met</th><th>History</th></tr></thead><tbody>';
+      rows.forEach(function (r, ri) { var last = r.last, id = 'b' + gi + '-' + ri, many = r.runs.length > 1;
+        h += '<tr class="brow" data-d="' + id + '"><td class="c-what"><button class="lnk bopen" aria-expanded="false" aria-controls="' + id + '">' + esc(last.metric) + '</button><div class="note">' + esc(last.machine || '') + '</div></td>' +
+          '<td class="c-val"><strong>' + esc(last.value) + ' ' + esc(last.unit) + '</strong><div class="note">' + esc(day(last.date)) + '</div></td><td class="c-tgt"><span class="tl">target </span>' + esc(last.target) + '</td>' +
+          '<td class="c-met"><span class="pill ' + (r.ok === 'yes' || r.ok === 'no' ? r.ok : '') + '">' + ({ yes: 'Met', no: 'Missed' }[r.ok] || '?') + '</span></td>' +
+          (many ? '<td class="note hist c-hist" data-v="' + esc(r.runs.slice(-12).map(function (q) { return q.value; }).join(',')) + '" data-t="' + esc(String(last.target || '').replace(/[^0-9.\-]/g, '')) + '">' + esc(r.runs.slice(-8).map(function (q) { return q.value; }).join(' → ')) + '</td>' : '<td class="note c-hist">one run</td>') + '</tr>' +
           '<tr class="bdet" id="' + id + '" hidden><td colspan="5"><div class="bruns"><p class="note">' + r.runs.length + (r.runs.length === 1 ? ' run' : ' runs') + ', newest first. Target: ' + esc(last.target) + '.</p>' +
           r.runs.slice().reverse().slice(0, 12).map(function (q) { var ok = String(q.ok || '').toLowerCase(), bp = q.brief && pathFor('tasks/alpha/' + q.brief + '-');
-            return '<div class="brun"><span class="d">' + esc(q.date) + '</span><b>' + esc(q.value) + ' ' + esc(q.unit) + '</b><span class="pill ' + (ok === 'yes' || ok === 'no' ? ok : '') + '">' + ({ yes: 'Met', no: 'Missed' }[ok] || '?') + '</span>' + (q.brief ? (bp ? '<a href="' + link(bp) + '">' + esc(q.brief) + '</a>' : '<span class="note">' + esc(q.brief) + '</span>') : '') + '</div>'; }).join('') +
+            return '<div class="brun"><span class="d">' + esc(q.date) + '</span><b>' + esc(q.value) + ' ' + esc(q.unit) + '</b><span class="pill ' + (ok === 'yes' || ok === 'no' ? ok : '') + '">' + ({ yes: 'Met', no: 'Missed' }[ok] || '?') + '</span>' + (q.brief ? (bp ? '<a href="' + link(bp) + '">' + esc(q.brief) + '</a>' : '<span class="note">' + esc(q.brief) + '</span>') : '') + (q.note ? '<span class="note">' + esc(q.note) + '</span>' : '') + '</div>'; }).join('') +
           (r.runs.length > 12 ? '<p class="note">and ' + (r.runs.length - 12) + ' older runs</p>' : '') + '</div></td></tr>'; });
-      h += '</tbody></table></div></div>';
+      h += '</tbody></table></details>';
     });
     // Where the time goes: the flame chart of the newest speed run is part of this page, drawn from its plan page; the pages
     // with the numbers and verdicts behind it are linked under it.
     var speed = state.index.pages.filter(function (q) { return q.path.indexOf('docs/checks/speed/') === 0; }).sort(function (x, y) { return x.changed_at < y.changed_at ? 1 : -1; }), flp = flamePage();
-    if (speed.length) h += '<h2 class="glab" id="time">Where the time goes</h2>' + (flp ? '<div class="card" id="benchflame"><p class="note">Reading the chart…</p></div>' : '') +
-      '<div class="card rows mrows">' + speed.map(function (q) { return '<a href="' + link(q.path) + '"><i class="dot"></i><b>' + esc(q.title) + '</b><span class="note">' + esc(when(q.changed_at)) + '</span></a>'; }).join('') + '</div>';
+    if (speed.length && !benchOnly) h += '<h2 class="glab" id="time">Where the time goes</h2><p class="note bsub">One picture of the pilot\'s view, split by who spends the time. Tap a block to open it.</p>' + (flp ? '<div class="card" id="benchflame"><p class="note">Reading the chart…</p></div>' : '') +
+      '<h2 class="glab">Read the measurements</h2><div class="card bpages">' + speed.map(function (q) { return '<a href="' + link(q.path) + '"><span class="bpt">' + esc(q.title) + '</span>' + (q.summary ? '<span class="note bps">' + esc(String(q.summary).replace(/^["“]|["”]$/g, '')) + '</span>' : '') + '<span class="note bpd">' + esc(day(String(q.changed_at).slice(0, 10))) + '</span></a>'; }).join('') + '</div>';
     $('view').innerHTML = h;
     if (flp && window.Diagrams) rpc('irulan_page', { path: flp.path }).then(function (p) {
       var box = $('benchflame'); if (!box || !p) return; box.textContent = '';
@@ -936,6 +949,8 @@
       blocks.forEach(function (b) { var pre = document.createElement('pre'), code = document.createElement('code'); code.className = 'language-flame'; code.textContent = b.replace(/^```flame\n/, '').replace(/\n```$/, ''); pre.appendChild(code); box.appendChild(pre); });
       Diagrams.enhance(box, {});
     }).catch(function () { var box = $('benchflame'); if (box) box.hidden = true; });
+    $('view').querySelectorAll('[data-open]').forEach(function (l) { l.addEventListener('click', function (e) { e.preventDefault(); var d = $('bg-' + l.getAttribute('data-open')); if (d) { d.open = true; d.scrollIntoView({ behavior: 'smooth', block: 'start' }); } }); });
+    $('view').querySelectorAll('details.bgate').forEach(function (d) { d.addEventListener('toggle', function () { if (d.open) benchGate = d.id.slice(3); else if (benchGate === d.id.slice(3)) benchGate = ''; }); });
     $('benchf').addEventListener('click', function (e) { var t = e.target.closest('a'); if (!t) return; e.preventDefault(); benchOnly = t.getAttribute('data-o') === '1'; var y = window.scrollY; bench(); window.scrollTo(0, y); });
     $('view').querySelectorAll('tr.brow').forEach(function (tr) { tr.addEventListener('click', function (e) { if (e.target.closest('a')) return; var d = $(tr.getAttribute('data-d')), b = tr.querySelector('.bopen'); d.hidden = !d.hidden; tr.classList.toggle('open', !d.hidden); b.setAttribute('aria-expanded', !d.hidden); }); });
     // A gate with nothing measured may still be under way: Mentat knows whether any of its tasks has begun.
