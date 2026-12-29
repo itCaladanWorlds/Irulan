@@ -275,8 +275,8 @@
     h += '<h2>Where we are</h2><div id="steps"></div>';
     h += '<section class="card needs" id="built" hidden></section>';
     setTimeout(looksHome, 0); setTimeout(function () { gateReview($('gatereview')); }, 0);
-    if (cur) h += '<div class="card focus"><div class="k">Working on · ' + esc(stepNo(cur.gate)) + '</div><div class="t">' + esc(cur.step) + '</div><div>' + esc(site.goal || '') + '</div><div id="nowbar"></div>' +
-      '<p class="note">Passes when you: ' + esc((cur.check || '').replace(/^./, function (c) { return c.toLowerCase(); })) + '.</p><p><a class="btn" href="#/step/' + encodeURIComponent(cur.gate) + '">See every task in this step</a></p></div>';
+    if (cur) h += '<div class="card focus"><div class="k">Working on · ' + esc(stepNo(cur.gate)) + '</div><div class="t">' + esc(cur.step) + '</div><div id="nowbar"></div>' +
+      '<p><a class="btn" href="#/step/' + encodeURIComponent(cur.gate) + '">See every task in this step</a></p></div>';
     var since = state.seenBefore, pages = state.index.pages.filter(function (p) { return p.changed_at; }).sort(function (a, b) { return a.changed_at < b.changed_at ? 1 : -1; });
     var fresh = since ? pages.filter(function (p) { return p.changed_at > since; }) : [];
     h += '<h2>' + (fresh.length ? 'Changed since you last looked' : 'Changed most recently') + '</h2><p class="sub">' + (since ? (fresh.length ? fresh.length + ' page' + (fresh.length === 1 ? '' : 's') + ' since ' + esc(when(since)) + '.' : 'Nothing new since ' + esc(when(since)) + '; these are the latest.') : 'The latest changes, newest first.') + '</p>';
@@ -442,8 +442,8 @@
         var n = ts.length, todo = n - c.done - c.doing - c.waiting, pc = function (k) { return (100 * c[k] / n).toFixed(2) + '%'; };
         var graph = '<div class="segbar" role="img" aria-label="' + c.done + ' of ' + n + ' tasks done"><i class="d" data-w="' + pc('done') + '"></i><i class="p" data-w="' + pc('doing') + '"></i><i class="w" data-w="' + pc('waiting') + '"></i></div>' +
           '<div class="legend"><span><i class="d"></i><b>' + c.done + '</b> of ' + n + ' done</span><span><i class="p"></i><b>' + c.doing + '</b> being built</span>' + (c.waiting ? '<span><i class="w"></i><b>' + c.waiting + '</b> waiting on you</span>' : '') + '<span><i></i><b>' + todo + '</b> to do' + (ready.length ? ', ' + ready.length + ' ready' : '') + '</span></div>';
-        $('nowbar').innerHTML = graph + '<p class="now">' + (building.length ? '<b>Being built:</b> ' + building.map(function (t) { return esc(briefId(t)) + ' ' + esc((t.title || '').replace(new RegExp('^' + briefId(t) + '\\s+'), '')) + ' <span class="note">(' + esc(whereOf(t) ? 'on ' + whereOf(t) : 'in review') + ')</span>'; }).join('; ') : 'Nothing is being built right now.') +
-          (ready.length ? '<br><b>Ready to start next:</b> ' + esc(ready.join(', ')) : '') + '</p>';
+        // Only the numbers: which tasks they are is one tap away, under the step.
+        $('nowbar').innerHTML = graph;
         // The page's security policy blocks style attributes, so the widths are set from script.
         $('nowbar').querySelectorAll('.segbar i').forEach(function (i) { i.style.width = i.getAttribute('data-w'); });
       }
