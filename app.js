@@ -945,10 +945,21 @@
     hits.forEach(function (h, i) { if (!out[h.k]) out[h.k] = text.slice(h.end, i + 1 < hits.length ? hits[i + 1].at : text.length).replace(/\*\*/g, '').trim(); });
     return hits.length >= 2 ? out : null;
   }
+  /* PLAN's advice in two parts: the verdict, short enough for the pill ("yes"), and the reasons, as ordinary text under it.
+     Before 29 Dec 2026 the whole paragraph went into the pill and came out as one rounded blob. Links lose their brackets. */
+  function advParts(a) {
+    a = String(a || '').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/\s*\((PLAN|BUILD|BUILD and PLAN)[^)]*\)\s*$/i, '').trim();
+    var m = /^(.{1,60}?)(?:[.:;]\s+|,\s+(?=because|but|if|as\b)|$)([\s\S]*)$/.exec(a) || ['', a.slice(0, 60), a.slice(60)];
+    return { verdict: m[1].replace(/[.\s]+$/, ''), why: (m[2] || '').trim() };
+  }
+  function advHtml(a, id, hidden) {
+    var p = advParts(a);
+    return '<p class="nadv"' + (id ? ' id="' + id + '"' : '') + (hidden || !p.verdict ? ' hidden' : '') + '>PLAN recommends: <b>' + esc(p.verdict) + '</b></p><p class="nwhy"' + (id ? ' id="' + id + 'w"' : '') + (p.why ? '' : ' hidden') + '>' + esc(p.why) + '</p>';
+  }
   function decHtml(d) { return '<dl>' + DLAB.slice(0, 3).map(function (x) { return d[x[0]] ? '<dt>' + x[1] + '</dt><dd>' + esc(d[x[0]]) + '</dd>' : ''; }).join('') + '</dl>'; }
   var decCache = {};
   function decisions(mine, here) {
-    function put(i, d) { var el = $('nd-' + i), l = $('nl-' + i), ad = $('na-' + i); if (!el) return; el.innerHTML = decHtml(d); if (l) l.hidden = true; if (ad && ad.hidden && d.advice) { ad.querySelector('b').textContent = d.advice.replace(/[.\s]+$/, ''); ad.hidden = false; } }
+    function put(i, d) { var el = $('nd-' + i), l = $('nl-' + i), ad = $('na-' + i); if (!el) return; el.innerHTML = decHtml(d); if (l) l.hidden = true; if (ad && ad.hidden && d.advice) { var ap = advParts(d.advice), aw = $('na-' + i + 'w'); ad.querySelector('b').textContent = ap.verdict; ad.hidden = false; if (aw && ap.why) { aw.textContent = ap.why; aw.hidden = false; } } }
     mine.forEach(function (t, i) {
       var id = briefId(t), b = id && pathFor('tasks/alpha/' + id + '-'), k = askKind(t).k;
       if (decisionIn(t.more) || k === 'look') return;
@@ -995,7 +1006,7 @@
     var pp = s.page && pathFor(s.page), links = (b && !inTask ? '<a href="' + link(b) + '">Open the task ' + esc(id) + '</a>' : '') + (pp ? '<a href="' + link(pp) + '">Open the page</a>' : '');
     return '<div class="ncard k-' + k.k + '"><div class="nctx"><span class="nk">' + KLAB[k.k] + '</span>' + (id && !inTask ? '<span class="nt"><b>' + esc(id) + '</b> ' + esc(name) + '</span>' : '') + '</div>' +
       '<p class="nq">' + esc(q) + '</p>' +
-      '<p class="nadv" id="na-' + i + '"' + (s.adv ? '' : ' hidden') + '>PLAN recommends: <b>' + esc(s.adv) + '</b></p>' +
+      advHtml(s.adv, 'na-' + i, !s.adv) +
       '<div class="ndec" id="nd-' + i + '">' + (s.four ? decHtml(s.four) : '') + '</div>' +
       (!s.four && s.lead && !(k.k === 'say' && /^["“]/.test(s.lead)) ? '<p class="nlead" id="nl-' + i + '">' + esc(s.lead) + '</p>' : '') +
       (s.rest || links ? '<details class="nmore"><summary>More</summary>' + (s.rest ? '<p>' + esc(s.rest) + '</p>' : '') + (links ? '<p class="nlinks">' + links + '</p>' : '') + '</details>' : '') +
@@ -1333,7 +1344,7 @@
     jud = jud.charAt(0).toUpperCase() + jud.slice(1);
     return '<section class="ncard lookans" id="lookans"><div class="nctx"><span class="nk">Your answer</span><span id="la-pill">' + lookPill(a) + '</span></div>' +
       '<p class="nq">' + esc(jud ? (jud.length > 220 ? jud.slice(0, 200).replace(/\s\S*$/, '') + '…' : jud) : 'Is this good?') + '</p>' +
-      (rec ? '<p class="nadv">PLAN recommends: <b>' + esc(rec) + '</b></p>' : '') +
+      (rec ? advHtml(rec) : '') +
       (last ? '<p class="note la">Latest: ' + esc(last) + '</p>' : '') +
       '<div id="la-form"><div id="la-note" class="nwrite"><textarea id="la-text" rows="1" placeholder="Note: what to change, or what is good" aria-label="A note to go with your answer"></textarea></div>' +
       '<div class="nact la-three"><button class="btn" id="la-good">Good</button><button class="btn q" id="la-base">New base</button><button class="btn q" id="la-bad">Needs work</button></div>' +
