@@ -462,3 +462,19 @@ details.bgate>summary .bgt{order:1;flex:1 1 calc(100% - 44px)}details.bgate>summ
 .grow .gw{margin:4px 0 0}.pill.wait{color:color-mix(in srgb,var(--warn) 75%,var(--ink));background:color-mix(in srgb,var(--warn) 16%,transparent)}
 #benchgains .card{margin:0 0 12px}
 .sh-now{--c:var(--s1)}.sh-decisions{--c:var(--s5)}
+
+/* ===== Buttons, one rule for every page (29 Dec 2026; the same values are in Mentat's app.css) =====
+   Main: solid blue, one per card. Quiet (.q): white with a thin border. Two sizes: regular 36 px and small (.sm) 32 px;
+   on a touch screen 44 and 40. Hover: the main one gets a soft ring, a quiet one a blue outline, blue text and a light fill.
+   Pressed: shrinks a little. A chosen either/or pill is light blue with blue text. Links underline on hover only. */
+.btn,.gate .btn,.pn .btn,.lookans .btn,.lookhint .btn,.nitem .nact .btn,.ncard .nact .btn,.lookans .nact .btn,.lookans .la-three .btn{min-height:36px;height:auto;padding:0 14px;font:600 13px var(--font);border-radius:var(--r);gap:6px}
+.btn.sm,.ncard .nact .btn.sm{min-height:32px;padding:0 12px}
+.btn{border:1px solid transparent}.btn.q{border-color:var(--line-strong)}
+.ncard .nact .btn,.lookans .nact .btn{min-width:64px}
+@media (pointer:coarse){
+  .btn,.gate .btn,.pn .btn,.lookans .btn,.lookhint .btn,.nitem .nact .btn,.ncard .nact .btn,.lookans .nact .btn,.lookans .la-three .btn{min-height:44px;padding:0 16px;font-size:14px}
+  .btn.sm,.ncard .nact .btn.sm{min-height:40px;padding:0 14px}
+}
+.cmpmodes button.on,.cmppick .chip.on,.chip.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+.chips a:hover{border-color:var(--accent);color:var(--accent);text-decoration:none}
+.pn .btn.pv{background:var(--surface);color:var(--ink2);border-color:var(--line-strong)}.pn .btn.pv:hover{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
