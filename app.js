@@ -110,9 +110,10 @@
       var src = im.getAttribute('data-src') || '', alt = im.getAttribute('alt') || '', fig = document.createElement('figure');
       if (/^[a-z]+:/i.test(src)) { var a = document.createElement('a'); a.href = src; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = alt || 'Picture (opens outside Irulan)'; im.parentNode.replaceChild(a, im); return; }
       var target = resolve(page.path, src.split('#')[0]);
-      if (!/\.(jpe?g|png|webp)$/i.test(target)) { im.parentNode.removeChild(im); return; }
-      fig.className = 'pic'; fig.setAttribute('data-ipath', target); fig.setAttribute('data-path', target);
-      var ph = document.createElement('span'); ph.className = 'ph'; ph.textContent = 'Loading picture…'; fig.appendChild(ph);
+      var isSnd = /\.(m4a|mp3|wav|ogg)$/i.test(target);
+      if (!isSnd && !/\.(jpe?g|png|webp)$/i.test(target)) { im.parentNode.removeChild(im); return; }
+      fig.className = isSnd ? 'pic snd' : 'pic'; fig.setAttribute('data-ipath', target); fig.setAttribute('data-path', target);
+      var ph = document.createElement('span'); ph.className = 'ph'; ph.textContent = isSnd ? 'Loading sound…' : 'Loading picture…'; fig.appendChild(ph);
       if (alt) { var c = document.createElement('figcaption'); c.textContent = alt; fig.appendChild(c); }
       var srcNote = im.getAttribute('title'); if (srcNote) { fig.setAttribute('data-source', srcNote.replace(/^source:\s*/i, '')); var sn = document.createElement('div'); sn.className = 'dg-src'; sn.textContent = 'Source: ' + srcNote.replace(/^source:\s*/i, ''); fig.appendChild(sn); }
       var host = im.parentNode; if (host.tagName === 'P' && host.childNodes.length === 1) host.parentNode.replaceChild(fig, host); else host.replaceChild(fig, im);
@@ -144,12 +145,20 @@
       var path = fig.getAttribute('data-ipath'); fig.removeAttribute('data-ipath');
       (picCache[path] = picCache[path] || rpc('irulan_image', { path: path })).then(function (r) {
         var ph = fig.querySelector('.ph');
-        if (!r) { if (ph) ph.textContent = 'This picture is not in the online copy yet'; return; }
+        var snd = fig.classList.contains('snd');
+        if (!r) { if (ph) ph.textContent = snd ? 'This sound is not in the online copy yet' : 'This picture is not in the online copy yet'; return; }
+        if (snd || /^audio\//.test(r.mime || '')) {
+          // A sound plays from a blob made of the stored bytes; the page's policy allows media from blobs only.
+          var bin = atob(r.data), buf = new Uint8Array(bin.length); for (var k = 0; k < bin.length; k++) buf[k] = bin.charCodeAt(k);
+          var au = document.createElement('audio'); au.controls = true; au.preload = 'metadata'; au.src = URL.createObjectURL(new Blob([buf], { type: r.mime || 'audio/mp4' }));
+          if (ph) fig.replaceChild(au, ph); else fig.insertBefore(au, fig.firstChild);
+          return;
+        }
         var im = document.createElement('img'); im.alt = (fig.querySelector('figcaption') || {}).textContent || ''; im.loading = 'lazy';
         im.src = 'data:' + r.mime + ';base64,' + r.data;
         if (ph) fig.replaceChild(im, ph); else fig.insertBefore(im, fig.firstChild);
         im.addEventListener('click', function () { fig.classList.toggle('zoom'); });
-      }).catch(function () { var ph = fig.querySelector('.ph'); if (ph) ph.textContent = 'Could not load this picture'; });
+      }).catch(function () { var ph = fig.querySelector('.ph'); if (ph) ph.textContent = fig.classList.contains('snd') ? 'Could not load this sound' : 'Could not load this picture'; });
     });
   }
 
@@ -199,7 +208,7 @@
       '<a class="it' + (on === 'home' ? ' on' : '') + '" href="#/">' + ico(ICON.home) + 'Today</a><a class="it' + (on === 'steps' ? ' on' : '') + '" href="#/step" title="Every task of each step: done, being built, still to do">' + ico(ICON.steps) + 'Steps</a>';
     // The wiki is one item, like Home and Steps, so the plan and reference shelves never move down as it grows; its chapters are listed on the wiki pages.
     h += '<a class="it' + (on === 'bench' ? ' on' : '') + '" href="#/bench">' + ico(ICON.bench) + 'Benchmarks</a>';
-    h += '<a class="it' + (on === 'looks' ? ' on' : '') + '" href="#/looks" title="Pictures that need your eye: look, then press Good or Needs work">' + ico(ICON.looks) + 'Looks<span id="looks-n" class="ln"></span></a>';
+    h += '<a class="it' + (on === 'looks' ? ' on' : '') + '" href="#/looks" title="Pictures and sounds that need your eye or ear: look or listen, then press Good or Needs work">' + ico(ICON.looks) + 'Content<span id="looks-n" class="ln"></span></a>';
     var w = wiki();
     if (w.root || w.chapters.length) h += '<a class="it' + (on === 'Wiki' ? ' on' : '') + '" href="' + (w.root ? link(w.root.path) : link(w.chapters[0].path)) + '" title="' + esc(NOTE.Wiki) + '">' + ico(ICON.wiki) + 'Wiki</a>';
     // The look pages are a shelf of their own in the index; the Looks item above already lists them, so the shelf is not shown twice.
@@ -218,7 +227,7 @@
     paintLooksBadge();
     // On a phone the menu is a bar of four tabs at the bottom, like Mentat's; More lists the shelves, Benchmarks and sign-out.
     var tab = on === 'home' ? 'home' : on === 'steps' ? 'steps' : on === 'Wiki' ? 'wiki' : on === 'looks' ? 'looks' : 'more';
-    var TABS = [['home', '#/', ICON.home, 'Today'], ['steps', '#/step', ICON.steps, 'Steps'], ['wiki', w.root ? link(w.root.path) : '#/menu', ICON.wiki, 'Wiki'], ['looks', '#/looks', ICON.looks, 'Looks<i id="looks-tn" class="ln"></i>'], ['more', '#/menu', ICON.more, 'More']];
+    var TABS = [['home', '#/', ICON.home, 'Today'], ['steps', '#/step', ICON.steps, 'Steps'], ['wiki', w.root ? link(w.root.path) : '#/menu', ICON.wiki, 'Wiki'], ['looks', '#/looks', ICON.looks, 'Content<i id="looks-tn" class="ln"></i>'], ['more', '#/menu', ICON.more, 'More']];
     $('tabs').innerHTML = TABS.map(function (t) { return '<a class="' + (t[0] === tab ? 'on' : '') + '" href="' + t[1] + '"' + (t[0] === tab ? ' aria-current="page"' : '') + '>' + ico(t[2]) + '<span>' + t[3] + '</span></a>'; }).join('');
     $('out').addEventListener('click', function () { sb.auth.signOut().then(function () { location.hash = ''; showGate('You are signed out.'); }); });
   }
@@ -354,13 +363,15 @@
           })() +
           (cur !== undefined ? '<div class="nfocus"><div class="nstep">Decision ' + (dec.indexOf(cur) + 1) + ' of ' + dec.length + '</div>' + needRow(mine[cur], cur, false, dec.length < 2) + '</div>' : '<p class="none">No decision is waiting for you.</p>') +
           (dec.length > 1 ? '<div class="nqueue"><div class="lab">Then</div>' + dec.filter(function (i) { return i !== cur; }).map(function (i) { return '<button type="button" class="nrow" data-focus="' + i + '"><span>' + esc(qOf(mine[i])) + '</span><i>›</i></button>'; }).join('') + '</div>' : '') +
-          (looks.length ? '<a class="nrow nlook" href="#/looks"><span>' + (looks.length === 1 ? 'One picture to look at' : looks.length + ' pictures to look at') + '</span><i>›</i></a>' : '') +
+          (looks.length ? '<a class="nrow nlook" href="#/looks"><span>' + (looks.length === 1 ? 'One picture to look at' : looks.length + ' pictures to look at') + ', in Content</span><i>›</i></a>' : '') +
           // By hand: cards he can act on at once, soonest first; what has no hurry is folded under them.
           (function () {
             if (!mach.length) return '';
-            var one = function (i) { return mine[i].asked === 'hands' ? handCard(mine[i], i) : needRow(mine[i], i, false, true); };
+            var keys = mach.map(function (i) { return answerKey(mine[i]); }), openKey = handOpen === '' ? '' : keys.indexOf(handOpen) >= 0 ? handOpen : null;
+            var one = function (i) { return mine[i].asked === 'hands' ? handCard(mine[i], i, openKey === answerKey(mine[i])) : needRow(mine[i], i, false, true); };
             var parts = mach.map(function (i) { return { i: i, p: mine[i].asked === 'hands' ? handParts(mine[i]) : { when: 'now', calm: false } }; });
             var soon = parts.filter(function (x) { return !x.p.calm; }).sort(function (a, b) { return (a.p.when ? 0 : 1) - (b.p.when ? 0 : 1); }), calm = parts.filter(function (x) { return x.p.calm; });
+            if (openKey === null) { var fh = soon.filter(function (x) { return mine[x.i].asked === 'hands'; })[0]; if (fh) openKey = answerKey(mine[fh.i]); }
             return '<div class="nhands"><h3>By hand <span class="note">' + soon.length + (calm.length ? ', and ' + calm.length + ' with no hurry' : '') + '</span></h3>' + soon.map(function (x) { return one(x.i); }).join('') +
               (calm.length ? '<details class="parked nmachs"><summary>No hurry: ' + calm.length + '</summary>' + calm.map(function (x) { return one(x.i); }).join('') + '</details>' : '') + '</div>';
           })() +
@@ -935,7 +946,7 @@
       if (!rows.length) return;
       h += '<h2 class="glab">' + esc(g[0]) + '</h2><div class="card rows mrows">' + rows.map(function (n) { return row('#/shelf/' + encodeURIComponent(n), '<i class="dot' + hue(n) + '"></i>', n, by[n] ? by[n].pages.length : 0, NOTE[n]); }).join('') + '</div>';
     });
-    h += '<h2 class="glab">Numbers</h2><div class="card rows mrows">' + row('#/bench', '<i class="dot"></i>', 'Benchmarks', null, 'The gate numbers measured so far.') + row('#/looks', '<i class="dot"></i>', 'Looks', null, 'Pictures that need your eye: Good or Needs work.') + '</div>';
+    h += '<h2 class="glab">Numbers</h2><div class="card rows mrows">' + row('#/bench', '<i class="dot"></i>', 'Benchmarks', null, 'The gate numbers measured so far.') + row('#/looks', '<i class="dot"></i>', 'Content', null, 'Pictures and sounds that need your eye or ear: Good or Needs work.') + '</div>';
     var u = state.user || '';
     h += '<div class="mwho"><span class="note">Signed in as ' + esc(u) + '</span><button class="btn q" id="out2">Sign out</button></div>';
     $('view').innerHTML = h;
@@ -1082,17 +1093,19 @@
     if (steps.length) acts = [];   // numbered steps carry their own commands, in their place
     return { title: title, when: when, where: where, tab: tabName, acts: acts, steps: steps, right: right, why: why, page: page, pageName: lk ? lk[1] : '', full: plain(more), calm: /\bno hurry\b|when you are home|\bany day\b|not urgent|can wait/i.test(all) };
   }
-  function handCard(t, i) {
+  var handOpen = null;
+  function handCard(t, i, open) {
     var p = handParts(t), cp = function (txt, id, note) { return '<div class="ncmd"><code id="' + id + '">' + esc(txt) + '</code><button class="btn q" data-copy="' + id + '">Copy</button></div>' + (note ? '<p class="note hnote">' + esc(note) + '</p>' : ''); };
     var act = p.acts.map(function (a, k) { return cp(a.v, 'hc-' + i + '-' + k, a.k === 'say' ? (p.tab ? 'Paste it in the ' + (p.tab === 'BUILD' ? 'Build' : 'Plan') + ' tab.' : 'Type it.') : (p.where === 'At the laptop' ? 'On the laptop.' : 'In a plain Terminal on the Mac mini.')); }).join('');
     var steps = p.steps.length ? '<ol class="hsteps">' + p.steps.slice(0, 4).map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ol>' + (p.steps.length > 4 ? '<details class="hmore"><summary>' + (p.steps.length - 4) + ' more steps</summary><ol class="hsteps" start="5">' + p.steps.slice(4).map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ol></details>' : '') : '';
-    return '<div class="ncard k-hands hcard"><div class="nctx"><span class="nk">' + esc(p.where) + '</span>' + (p.when ? '<span class="hwhen">' + esc(p.when) + '</span>' : '') + '</div>' +
-      '<p class="nq">' + esc(p.title) + '</p>' + (p.why ? '<p class="nlead">' + esc(p.why) + '</p>' : '') + act + steps +
+    // One line each; opening one closes the others (the shared name does that), so the list stays short.
+    return '<details class="ncard k-hands hcard" name="byhand" data-hk="' + esc(answerKey(t)) + '"' + (open ? ' open' : '') + '><summary><span class="nk">' + esc(p.where) + '</span>' + (p.when ? '<span class="hwhen">' + esc(p.when) + '</span>' : '') +
+      '<span class="hq">' + esc(p.title) + '</span><i class="hchev">›</i></summary>' + (p.why ? '<p class="nlead">' + esc(p.why) + '</p>' : '') + act + steps +
       (p.right ? '<p class="note hnote"><b>Right when:</b> ' + esc(p.right) + '</p>' : '') +
       // He closes a card himself: done, or not needed. Either is an answer sent to PLAN like any other, so PLAN takes the line
       // out of the list; the card is not merely hidden on this screen.
       '<div class="nact hact"><button class="btn q" data-ans="done" data-i="' + i + '">Done</button><button class="btn q" data-ans="not needed" data-i="' + i + '">Not needed</button></div>' +
-      '<details class="hmore"><summary>The whole text</summary><p>' + esc(p.full) + '</p>' + (p.page ? '<p><a href="' + link(p.page) + '">' + esc(p.pageName || 'Open the page') + '</a></p>' : '') + '</details></div>';
+      '<details class="hmore"><summary>The whole text</summary><p>' + esc(p.full) + '</p>' + (p.page ? '<p><a href="' + link(p.page) + '">' + esc(p.pageName || 'Open the page') + '</a></p>' : '') + '</details></details>';
   }
   function needRow(t, i, inTask, last) {
     var id = briefId(t), b = id && pathFor('tasks/alpha/' + id + '-'), k = askKind(t), s = shortOf(t), act = '';
@@ -1106,7 +1119,7 @@
       act = '<div class="ncmd"><code id="nc-' + i + '">' + esc(k.words) + '</code><button class="btn q" data-copy="nc-' + i + '">Copy</button></div>' +
         '<span class="s">If you agree, send these words to ' + esc(k.tab) + ' from the Claude app. A button here cannot: that tab only trusts what you type there.</span>';
     } else if (k.k === 'look') {
-      act = '<div class="nact"><a class="btn" href="#/looks">Open Looks</a></div>';
+      act = '<div class="nact"><a class="btn" href="#/looks">Open Content</a></div>';
     } else if (k.k === 'hands') {
       var wp = pathFor('docs/WAITING.md');
       act = '<div class="nact">' + (wp ? '<a class="btn q" href="' + link(wp) + '">The steps</a>' : '') + '</div><span class="s">Only you can do this, at the machine. Nothing to answer here.</span>';
@@ -1217,6 +1230,8 @@
     el.querySelectorAll('[data-write]').forEach(function (b) { b.addEventListener('click', function () { var i = +b.getAttribute('data-write'); chose(i, 'write'); $('nw-' + i).hidden = false; $('nw-' + i).removeAttribute('data-no'); $('nt-' + i).focus(); msg(i, ''); }); });
     el.querySelectorAll('[data-cancel]').forEach(function (b) { b.addEventListener('click', function () { var i = +b.getAttribute('data-cancel'); chose(i, 'yes'); $('nw-' + i).hidden = true; msg(i, ''); }); });
     el.querySelectorAll('[data-send]').forEach(function (b) { b.addEventListener('click', function () { var i = +b.getAttribute('data-send'), v = $('nt-' + i).value.trim(), no = $('nw-' + i).hasAttribute('data-no'); if (!v) return msg(i, no ? 'Say why first.' : 'Write your answer first.'); send(i, no ? 'no' : 'answer', v); }); });
+    // Which by-hand card is open is remembered across the list's own refreshes ('' means he closed them all).
+    el.querySelectorAll('details.hcard').forEach(function (d) { d.addEventListener('toggle', function () { var k = d.getAttribute('data-hk'); if (d.open) handOpen = k; else if (handOpen === k) handOpen = ''; }); });
     el.querySelectorAll('[data-again]').forEach(function (b) { b.addEventListener('click', function () { var t = mine[+b.getAttribute('data-again')]; reopened[answerKey(t)] = 1; try { var a = answered(); delete a[answerKey(t)]; localStorage.setItem('irulan.answered', JSON.stringify(a)); } catch (e) {} if (after) after(); else if (refreshNow) refreshNow(); }); });
   }
 
@@ -1329,7 +1344,7 @@
     var key = ip.path + '@' + ip.changed_at;
     return lookCache[key] = lookCache[key] || rpc('irulan_page', { path: ip.path }).then(function (p) {
       if (!p) return null;
-      return { path: p.path, title: p.title, changed_at: p.changed_at, asks: Looks.asks(p.body), answer: Looks.answerOf(p.body), state: Looks.stateOf(p.body), rec: Looks.recommendOf(p.body), desc: Looks.fieldOf(p.body, 'description'),
+      return { path: p.path, title: p.title, changed_at: p.changed_at, asks: Looks.asks(p.body), answer: Looks.answerOf(p.body), state: Looks.stateOf(p.body), rec: Looks.recommendOf(p.body), desc: Looks.fieldOf(p.body, 'description'), snd: /\]\([^)\s]+\.(m4a|mp3|wav|ogg)\)/i.test(p.body),
         img: Looks.firstImage(p.body, function (src) { return resolve(p.path, src); }), last: (Looks.answers(p.body).slice(-1)[0] || '').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1') };
     }).catch(function () { delete lookCache[key]; return null; });
   }
@@ -1341,20 +1356,20 @@
   }
   function lookPill(a) { var s = LOOKSTATE[a] || LOOKSTATE.waiting; return '<span class="pill ' + s[0] + '">' + s[1] + '</span>'; }
   function looksView() {
-    rail('looks'); document.title = 'Looks · Irulan'; $('acts').innerHTML = ''; $('view').className = '';
-    $('view').innerHTML = '<h1>Looks</h1><p class="note">Pictures that need your eye. Open one, look at it, and press Good or Needs work. Your answer is saved on the page, with the time, and PLAN reads it there.</p><div id="looks-body"><p class="note">Loading…</p></div>';
+    rail('looks'); document.title = 'Content · Irulan'; $('acts').innerHTML = ''; $('view').className = '';
+    $('view').innerHTML = '<h1>Content</h1><p class="note">Pictures and sounds to judge. Open one, look or listen, and press Good or Needs work.</p><div id="looks-body"><p class="note">Loading…</p></div>';
     // The list of pages is read again each time this view opens, so a look answered or republished elsewhere shows as it is now.
     var sig = function (ix) { return ix.pages.filter(function (q) { return Looks.isLook(q.path); }).map(function (q) { return q.path + '@' + q.changed_at; }).join('|'); };
     rpc('irulan_index').then(function (idx) { var ch = sig(idx) !== sig(state.index); state.index = idx; if (ch && location.hash === '#/looks') looksView(); }).catch(function () {});
     flushLooks();
     var ps = lookList();
-    if (!ps.length) { $('looks-body').innerHTML = '<div class="card"><p>Nothing here yet.</p><p class="note">PLAN puts anything you have to look at on a page under docs/looks/ with its pictures, and it shows up here with a number on the Looks tab.</p></div>'; return; }
+    if (!ps.length) { $('looks-body').innerHTML = '<div class="card"><p>Nothing here yet.</p><p class="note">PLAN puts anything you have to look at or listen to on a page under docs/looks/, and it shows up here with a number on the Content tab.</p></div>'; return; }
     Promise.all(ps.map(lookInfo)).then(function (all) {
       if (location.hash !== '#/looks') return;
       all = all.filter(Boolean).sort(function (a, b) { return a.changed_at < b.changed_at ? 1 : -1; });
       var card = function (x) {
         return '<a class="card look" href="' + link(x.path) + '">' +
-          (x.img ? '<figure class="pic thumb" data-ipath="' + esc(x.img) + '"><span class="ph">Loading picture…</span></figure>' : '<div class="thumb none">No picture on this page</div>') +
+          (x.img ? '<figure class="pic thumb" data-ipath="' + esc(x.img) + '"><span class="ph">Loading picture…</span></figure>' : '<div class="thumb none">' + (x.snd ? 'Sound to listen to' : 'No picture on this page') + '</div>') +
           '<div class="lt">' + esc(x.title) + '</div>' + (x.desc ? '<div class="note">' + esc(x.desc) + '</div>' : '') +
           '<div class="lf">' + lookPill(x.state || x.answer) + '<span class="note">' + esc(when(x.changed_at)) + '</span></div>' +
           (x.last ? '<div class="note la">' + esc(x.last) + '</div>' : '') + '</a>';
@@ -1511,7 +1526,7 @@
     $('la-bad').addEventListener('click', function () { var t = ta.value.trim(); if (!t) { msg('Say what is off in the note, then press Needs work again.'); ta.focus(); return; } send('needs-work', t); });
   }
   function looksHome() {
-    looksBadge().then(function (n) { var el = $('lookshome'); if (!el || !n) return; el.hidden = false; el.innerHTML = '<b>' + n + (n === 1 ? ' picture is' : ' pictures are') + ' waiting for your eye</b><span class="note">Open Looks, look, and press Good or Needs work.</span>'; });
+    looksBadge().then(function (n) { var el = $('lookshome'); if (!el || !n) return; el.hidden = false; el.innerHTML = '<b>' + n + (n === 1 ? ' picture is' : ' pictures are') + ' waiting for your eye</b><span class="note">Open Content, look, and press Good or Needs work.</span>'; });
   }
 
   /* ---------- runs: flights from the physics, drawn by runview.js (brief A17), the same code as the local page ---------- */

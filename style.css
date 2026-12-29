@@ -339,3 +339,17 @@ table.bt tr.bdet td{background:var(--tint);padding:10px 12px 12px 22px}.bruns{di
 .nhands .nmachs{margin-top:6px}.nhands .nmachs .hcard{margin-top:10px}
 
 .hcard .hact{margin:12px 0 2px;gap:8px}
+
+/* By hand: one line each, one open at a time */
+details.hcard{padding:0}details.hcard>summary{list-style:none;display:flex;align-items:center;gap:8px;padding:12px 14px;cursor:pointer;min-height:44px}
+details.hcard>summary::-webkit-details-marker{display:none}
+details.hcard>summary .hq{flex:1;min-width:0;font-size:14.5px;font-weight:600;line-height:1.35}
+details.hcard>summary .nk{flex:none}details.hcard>summary .hwhen{flex:none;margin-left:0}
+details.hcard>summary .hchev{flex:none;font-style:normal;color:var(--muted);transition:transform .15s}
+details.hcard[open]>summary .hchev{transform:rotate(90deg)}
+details.hcard[open]>summary{border-bottom:1px solid var(--line)}
+details.hcard>:not(summary){margin-left:14px;margin-right:14px}details.hcard>.hact{margin-bottom:10px}details.hcard>.hmore{margin-bottom:12px}
+details.hcard:not([open]){margin-bottom:6px}
+@media (max-width:520px){details.hcard>summary{flex-wrap:wrap}details.hcard>summary .hq{flex-basis:100%;order:3}details.hcard>summary .hchev{margin-left:auto}}
+/* A sound on a page */
+figure.pic.snd audio{display:block;width:100%;max-width:520px}figure.pic.snd{cursor:default}
