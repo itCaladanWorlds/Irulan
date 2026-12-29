@@ -326,3 +326,7 @@ table.bt tr.brow{cursor:pointer}table.bt tr.brow:hover td{background:var(--tint)
 table.bt .bopen{text-align:left;font-weight:500}table.bt .bopen:before{content:"›";display:inline-block;width:12px;color:var(--muted);transition:transform .12s}table.bt tr.open .bopen:before{transform:rotate(90deg)}
 table.bt tr.bdet td{background:var(--tint);padding:10px 12px 12px 22px}.bruns{display:flex;flex-direction:column;gap:6px}.bruns .note{margin:0 0 2px}
 .brun{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;font-size:13px}.brun .d{color:var(--muted);min-width:118px;font-variant-numeric:tabular-nums}.brun b{min-width:90px;font-variant-numeric:tabular-nums}
+
+.gatecard{border-color:var(--accent);margin:0 0 14px}.gatecard h2{margin:6px 0 6px;font-size:18px}.gatecard .nk{display:inline-block}
+.gatelist ol{margin:8px 0 10px;padding-left:22px}.gatelist li{margin:8px 0;line-height:1.5}.gatelist li a{font-weight:600}.gatecard .ncmd{margin:10px 0 4px}
+.gatecard .nk{font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--accent-soft);color:var(--accent)}

@@ -227,6 +227,30 @@
 
 
   /* ---------- home: does anything need me, where are we, what changed ---------- */
+  /* A gate that is ready for his review gets a card of its own at the top of Today (Eugenio, 29 Dec 2026: "the G1 review is in
+     the totally wrong page, how do you expect me to find it"). It is read from the page PLAN writes for the gate day,
+     docs/checks/<gate>/gate-day.md, while that gate has not passed: its first bold sentence, its "Open in this order" list with
+     the links working, and the command to type at the end, ready to copy. Nothing here is kept by hand. */
+  function gateDays() {
+    var passed = {}; ((state.index.site || {}).gates || []).forEach(function (g) { if (String(g.status || '').toLowerCase().indexOf('passed') === 0) passed[g.gate] = 1; });
+    return state.index.pages.map(function (p) { var m = /^docs\/checks\/(G\d+)\/gate-day\.md$/.exec(p.path); return m && !passed[m[1]] ? { gate: m[1], path: p.path, changed_at: p.changed_at } : null; }).filter(Boolean);
+  }
+  function gateReview(el) {
+    if (!el) return; var days = gateDays(); if (!days.length) return;
+    Promise.all(days.map(function (d) { return rpc('irulan_page', { path: d.path }).then(function (p) { return p ? { d: d, p: p } : null; }).catch(function () { return null; }); })).then(function (rs) {
+      if (!el.isConnected) return;
+      el.innerHTML = rs.filter(Boolean).map(function (x, k) {
+        var body = String(x.p.body || '').replace(/^---\n[\s\S]*?\n---\n?/, ''), title = (/^#\s+(.+)$/m.exec(body) || [])[1] || ('Gate ' + x.d.gate + ': your review');
+        var lead = (/^\*\*(.+?)\*\*\s*$/m.exec(body) || [])[1] || '', sec = (/\n##\s+Open in this order\s*\n([\s\S]*?)(?=\n##\s|$)/.exec(body) || [])[1] || '';
+        var cmd = (/`(\/gate\s+G\d+)`[^\n]*?\b(BUILD|PLAN)\b/i.exec(body) || []), list = sec ? render({ path: x.d.path, body: sec }, { nofront: true }).html : '';
+        return '<section class="card gatecard"><span class="nk">Your review · ' + esc(x.d.gate) + '</span><h2>' + esc(title.replace(/\*\*/g, '')) + '</h2>' + (lead ? '<p>' + esc(lead) + '</p>' : '') +
+          (list ? '<div class="gatelist">' + list + '</div>' : '') +
+          (cmd[1] ? '<div class="ncmd"><code id="gc-' + k + '">' + esc(cmd[1]) + '</code><button class="btn q" data-copy="gc-' + k + '">Copy</button></div><p class="note">When you have read them: paste it in the ' + (cmd[2].toUpperCase() === 'BUILD' ? 'Build' : 'Plan') + ' tab.</p>' : '') +
+          '<p><a class="btn" href="' + link(x.d.path) + '">Open the whole page, with the numbers</a></p></section>';
+      }).join('');
+      el.querySelectorAll('[data-copy]').forEach(function (b) { b.addEventListener('click', function () { var t = $(b.getAttribute('data-copy')); if (!t || !navigator.clipboard) return; navigator.clipboard.writeText(t.textContent).then(function () { b.textContent = 'Copied'; setTimeout(function () { b.textContent = 'Copy'; }, 1500); }); }); });
+    });
+  }
   function home() {
     rail('home');
     var site = state.index.site || {}, gates = site.gates || [];
@@ -236,11 +260,12 @@
     document.title = 'Today · Irulan';
     var h = '<p class="note today-date">' + esc(dateLine) + '</p><h1>Today</h1><p class="sub" id="todayline">Reading Mentat…</p>' + stamp();
     h += '<a class="card looksnote" id="lookshome" href="#/looks" hidden></a>';
+    h += '<div id="gatereview"></div>';
     h += '<section class="card needs" id="needs"><div class="bar flush"><h2>Needs you</h2></div><p class="note">Reading Mentat…</p></section>';
     h += '<section class="card needs machines" id="machines"><div class="bar flush"><h2>Machines</h2></div><p class="note">Reading Mentat…</p></section>';
     h += '<h2>Where we are</h2><div id="steps"></div>';
     h += '<section class="card needs" id="built" hidden></section>';
-    setTimeout(looksHome, 0);
+    setTimeout(looksHome, 0); setTimeout(function () { gateReview($('gatereview')); }, 0);
     if (cur) h += '<div class="card focus"><div class="k">Working on · ' + esc(stepNo(cur.gate)) + '</div><div class="t">' + esc(cur.step) + '</div><div>' + esc(site.goal || '') + '</div><div id="nowbar"></div>' +
       '<p class="note">Passes when you: ' + esc((cur.check || '').replace(/^./, function (c) { return c.toLowerCase(); })) + '.</p><p><a class="btn" href="#/step/' + encodeURIComponent(cur.gate) + '">See every task in this step</a></p></div>';
     var since = state.seenBefore, pages = state.index.pages.filter(function (p) { return p.changed_at; }).sort(function (a, b) { return a.changed_at < b.changed_at ? 1 : -1; });
@@ -842,7 +867,7 @@
       var st = String(g.status || '').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1'), passed = st.toLowerCase().indexOf('passed') === 0, met = rows.filter(function (r) { return r.ok === 'yes'; }).length, missed = rows.filter(function (r) { return r.ok === 'no'; }).length;
       return { g: g, rows: rows, passed: passed, when: passed ? (/^Passed\s+([^(:]+)/i.exec(st) || [])[1] || '' : '', rest: passed ? st.replace(/^[^:]*:\s*/, '') : '', met: met, missed: missed };
     });
-    var allMissed = gates.reduce(function (a, x) { return a + x.missed; }, 0);
+    var allMissed = gates.reduce(function (a, x) { return a + x.missed; }, 0), gd = {}; gateDays().forEach(function (d) { gd[d.gate] = d.path; });
     var statePill = function (x) {
       if (x.passed) return '<span class="pill passed">Passed' + (x.when ? ' ' + esc(x.when.trim()) : '') + '</span>';
       if (x.rows.length && !x.missed) return '<span class="pill doing">Numbers met, your check is open</span>';
@@ -855,6 +880,7 @@
       var g = x.g, rows = benchOnly ? x.rows.filter(function (r) { return r.ok === 'no'; }) : x.rows;
       if (benchOnly && !rows.length) return;
       h += '<div class="card gate-card"><div class="bar flush"><h2><a href="#/step/' + encodeURIComponent(g.gate) + '" title="The tasks of this step">' + esc(g.gate) + ' · ' + esc(g.step) + '</a></h2><span class="sp"></span>' + statePill(x) + '</div>' +
+        (gd[g.gate] ? '<p><a class="btn" href="' + link(gd[g.gate]) + '">Your review of ' + esc(g.gate) + ' is ready: open it</a></p>' : '') +
         (x.rest ? '<p class="note">' + esc(x.rest) + '</p>' : '') +
         '<p class="note">Passes when you: ' + esc(String(g.check || '').replace(/^./, function (c) { return c.toLowerCase(); })) + '</p>' +
         '<details class="parked"><summary>What the gate measures</summary><p>' + esc(g.numbers) + '</p></details>';
