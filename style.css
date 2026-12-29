@@ -441,3 +441,6 @@ details.bgate>summary .bgt{order:1;flex:1 1 calc(100% - 44px)}details.bgate>summ
 .segbar .r,.legend i.r{background:var(--s5)}
 /* Digits have no tail, so a line box sets them a little high: the count is nudged down to the optical centre */
 .needs .big{padding:2px 7px 0}
+/* Step bar: yellow is his attention. Built-but-not-in is plain yellow; waiting on him is yellow with stripes, so the two still read apart */
+.segbar .r,.legend i.r{background:var(--warn)}
+.segbar .w,.legend i.w{background:repeating-linear-gradient(135deg,var(--warn) 0 3px,color-mix(in srgb,var(--warn) 45%,var(--surface)) 3px 6px)}
