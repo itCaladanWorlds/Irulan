@@ -344,3 +344,5 @@ table.bt tr.bdet td{background:var(--tint);padding:10px 12px 12px 22px}.bruns{di
 .nhands .nfocus{margin-top:0}.nhands .hcard{margin:0}.nrow .hwhen{flex:none;font-style:normal;margin-left:0}
 /* A sound on a page */
 figure.pic.snd audio{display:block;width:100%;max-width:520px}figure.pic.snd{cursor:default}
+/* On a sound the A/B label sits above the player, never on top of it */
+.doc article figure.pic.snd.lab .piclab{position:static;display:inline-flex;align-items:center;justify-content:center;margin:0 0 8px;box-shadow:none}

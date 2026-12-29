@@ -1397,17 +1397,17 @@
     var items = [].slice.call(art.querySelectorAll('.dg-cmp, figure.pic')).filter(function (el) { return el.classList.contains('dg-cmp') || !el.closest('.dg-cmp'); });
     if (items.length < 2) return;
     function name(i) { return i < 26 ? String.fromCharCode(65 + i) : String(i + 1); }
-    function refer(n) {
+    function refer(n, w) {
       var t = $('la-text'); if (!t) return;
       if ($('la-form') && $('la-form').hidden && $('la-again')) $('la-again').click();
-      t.value = t.value.replace(/\s*$/, '') + (t.value.trim() ? '\n' : '') + 'Picture ' + n + ': ';
+      t.value = t.value.replace(/\s*$/, '') + (t.value.trim() ? '\n' : '') + (w || 'Picture') + ' ' + n + ': ';
       $('lookans').scrollIntoView({ behavior: 'smooth', block: 'center' }); t.focus(); t.setSelectionRange(t.value.length, t.value.length);
     }
     var chips = '';
     items.forEach(function (el, i) {
       var n = name(i), b = document.createElement('button'); b.type = 'button'; b.className = 'piclab'; b.textContent = n;
-      b.title = 'Picture ' + n + ': press to say something about it in your answer'; b.setAttribute('aria-label', b.title);
-      b.addEventListener('click', function (e) { e.stopPropagation(); refer(n); });
+      var w = el.classList.contains('snd') ? 'Sound' : 'Picture'; b.title = w + ' ' + n + ': press to say something about it in your answer'; b.setAttribute('aria-label', b.title);
+      b.addEventListener('click', function (e) { e.stopPropagation(); refer(n, w); });
       if (el.classList.contains('dg-cmp')) { var row = document.createElement('div'); row.className = 'picrow'; row.appendChild(b); var s = document.createElement('span'); s.textContent = 'Two pictures to compare'; row.appendChild(s); el.insertBefore(row, el.firstChild); }
       else { el.classList.add('lab'); el.insertBefore(b, el.firstChild); }
       el.id = el.id || 'pic-' + n;
