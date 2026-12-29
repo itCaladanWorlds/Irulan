@@ -384,3 +384,8 @@ figure.pic.snd audio{display:block;width:100%;max-width:520px}figure.pic.snd{cur
 .btn.q:active{background:color-mix(in srgb,var(--accent) 24%,transparent)}
 .nrow:hover{background:var(--accent-soft);border-color:var(--accent)}.nrow:hover i{color:var(--accent)}
 .chip:hover{border-color:var(--accent);color:var(--accent)}
+/* Step progress in the palette's full colours: green done, yellow built but not in, blue being built, cyan ready, orange waiting on him, grey parked */
+.segbar .r,.legend i.r{background:var(--warn)}
+.segbar .y,.legend i.y{background:var(--s4)}
+.segbar .w,.legend i.w{background:var(--s2)}
+.segbar .k,.legend i.k{background:var(--s0)}
