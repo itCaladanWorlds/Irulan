@@ -341,6 +341,9 @@
         var rank = function (i) { return mine[i].asked === 'hands' && partOf(i).when ? 0 : kindOf_(i) === 'ask' ? 1 : 2; };
         var every = dec.concat(mach.filter(function (i) { return kindOf_(i) !== 'approve'; }));   // approvals have their own line above
         var act = every.filter(function (i) { return !isLater(i); }).sort(function (a, b) { return rank(a) - rank(b); }), later = every.filter(isLater);
+        // "Skip for now" sends a card to the end of the line; it comes back by itself after the others have had their turn.
+        var skAt = function (i) { return needLater.indexOf(keyOf(i)); };
+        act = act.filter(function (i) { return skAt(i) < 0; }).concat(act.filter(function (i) { return skAt(i) >= 0; }).sort(function (a, b) { return skAt(a) - skAt(b); }));
         var cur = act.filter(function (i) { return keyOf(i) === needFocus; })[0]; if (cur === undefined) cur = act[0];
         var qOf = function (t) { return t.asked ? t.title : askText(t).replace(/^by hand:\s*/i, '').replace(SAY, ''); };
         var rowOf = function (i, back) { var t = mine[i], p = partOf(i), k = kindOf_(i); return '<button type="button" class="nrow" ' + (back === true ? 'data-ans="now" data-i="' : 'data-focus="') + i + '"><em class="nrk k-' + k + '">' + (k === 'ask' ? 'Yes or no' : k === 'approve' ? 'Approve' : k === 'say' ? 'Say it' : 'By hand') + '</em><span>' + esc(t.asked === 'hands' ? p.title : qOf(t)) + '</span>' + (p.when ? '<em class="hwhen">' + esc(p.when) + '</em>' : '') + '<i>›</i></button>'; };
@@ -368,10 +371,11 @@
             return '<div class="nline"><b>An approval line is ready: ' + ap.length + ' finished ' + (ap.length === 1 ? 'change waits' : 'changes wait') + ' for your password</b><span class="s">' + esc(ap.map(function (i) { return briefId(mine[i]); }).join(', ')) + '. Work built on top of them cannot go in before they do.</span>' +
               '<div class="ncmd"><code id="nc-line">' + esc(line) + '</code><button class="btn q" data-copy="nc-line">Copy</button></div><div class="nact"><button class="btn q" id="nline-run">I am running it</button><span class="s">In a plain Terminal on the Mac mini. Write "landing now" in BUILD first.</span></div></div>';
           })() +
-          (cur !== undefined ? '<div class="nfocus"><div class="nstep"><span>' + (act.indexOf(cur) + 1) + ' of ' + act.length + '</span><button class="lnk" data-ans="later" data-i="' + cur + '">Later ›</button></div>' + (mine[cur].asked === 'hands' ? handCard(mine[cur], cur) : needRow(mine[cur], cur, false, true)) + '</div>' : '<p class="none">Nothing is waiting for you right now.</p>') +
+          (cur !== undefined ? '<div class="nfocus"><div class="nstep"><span>' + (act.indexOf(cur) + 1) + ' of ' + act.length + '</span></div>' + (mine[cur].asked === 'hands' ? handCard(mine[cur], cur) : needRow(mine[cur], cur, false, true)) +
+            '<div class="nfoot"><span class="note">Not now?</span>' + (act.length > 1 ? '<button type="button" class="btn q sm" data-skipq="' + cur + '" title="Goes to the end of this list and comes back after the others">Skip for now</button>' : '') + '<button type="button" class="btn q sm" data-ans="later" data-i="' + cur + '" title="Leaves the list until tomorrow, on every device">Until tomorrow</button></div></div>' : '<p class="none">Nothing is waiting for you right now.</p>') +
           (act.length > 1 ? '<div class="nqueue"><div class="lab">Then</div>' + act.filter(function (i) { return i !== cur; }).map(function (i) { return rowOf(i); }).join('') + '</div>' : '') +
           (looks.length ? '<a class="nrow nlook" href="#/looks"><span>' + (looks.length === 1 ? 'One picture to look at' : looks.length + ' pictures to look at') + ', in Content</span><i>›</i></a>' : '') +
-          (later.length ? '<details class="parked nlater"' + (laterOpen ? ' open' : '') + '><summary>Later: ' + later.length + '</summary><p class="note">Put aside by you, or marked by PLAN as no hurry. Tap one to take it up now.</p>' + later.map(function (i) { return rowOf(i, true); }).join('') + '</details>' : '') +
+          (later.length ? '<details class="parked nlater"' + (laterOpen ? ' open' : '') + '><summary>Later: ' + later.length + '</summary><p class="note">What you put aside comes back by itself tomorrow. What PLAN marks as no hurry stays here. Tap one to take it up now.</p>' + later.map(function (i) { return rowOf(i, true); }).join('') + '</details>' : '') +
           (raw.length ? '<details class="parked nmachs"><summary>Not ready for you: ' + raw.length + ' (PLAN has not written them plainly yet)</summary><p class="note">A question belongs in your list only with three plain lines: how it is now, what changes, what it means for you. These lack them. You can still answer one here if you know it.</p>' + raw.map(function (i) { return '<details class="nmach"><summary><span>' + esc(qOf(mine[i])) + '</span></summary>' + needRow(mine[i], i, false, true) + '</details>'; }).join('') + '</details>' : '') +
           (done.length ? '<details class="parked"><summary>Answered by you, PLAN is picking ' + (done.length === 1 ? 'it' : 'them') + ' up: ' + done.length + '</summary>' + done.map(function (i) { var t = mine[i], a = ansOf(t); return t.asked === 'hands' && a ? '<div class="ncard k-hands hcard"><p class="nq">' + esc(handParts(t).title) + '</p><p class="ndone">You said: <b>' + esc(a.ans) + '</b>' + (a.note ? ', “' + esc(a.note) + '”' : '') + '. <button class="lnk" data-again="' + i + '">Reopen</button></p></div>' : needRow(t, i, false, true); }).join('') + '</details>' : '');   // parked work is not shown here: it needs nothing from him and has its place under Steps
         var shownKey = cur !== undefined ? answerKey(mine[cur]) : '', fc = $('needs').querySelector('.nfocus');
@@ -397,6 +401,7 @@
           flushOutbox(); }
         needsRedraw = drawNeeds; needsInit($('needs'), mine, drawNeeds); decisions(mine); showSend();
         $('needs').querySelectorAll('[data-focus]').forEach(function (b) { b.addEventListener('click', function () { needFocus = keyOf(+b.getAttribute('data-focus')); drawNeeds(); var f = $('needs').querySelector('.nfocus'); if (f) f.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }); });
+        $('needs').querySelectorAll('[data-skipq]').forEach(function (b) { b.addEventListener('click', function () { var k = keyOf(+b.getAttribute('data-skipq')); needLater = needLater.filter(function (x) { return x !== k; }).concat([k]); needFocus = null; drawNeeds(); var f = $('needs').querySelector('.nfocus'); if (f) f.classList.add('nin'); }); });
         var ld = $('needs').querySelector('.nlater'); if (ld) ld.addEventListener('toggle', function () { laterOpen = ld.open; });
       }
       /* Two guards against finished work piling up unseen (Eugenio, 27 December 2026):
@@ -1020,7 +1025,8 @@
   function lastSaid(t) { var k = answerKey(t), l = answered()[k], r = reopened[k] ? null : remoteAns[qKey(askText(t))]; return l && r ? (r.at > (l.at || 0) + 90000 ? r : l) : l || r || null; }
   // "later" and "now" only move a card between the list and the Later group; they are not answers.
   function ansOf(t) { var a = lastSaid(t); return a && a.ans !== 'later' && a.ans !== 'now' ? a : null; }
-  function putOf(t) { var a = lastSaid(t); return a && (a.ans === 'later' || a.ans === 'now') ? a.ans : null; }
+  // A card put aside comes back by itself the next day: "later" holds only on the day it was said.
+  function putOf(t) { var a = lastSaid(t); if (!a || (a.ans !== 'later' && a.ans !== 'now')) return null; return a.ans === 'later' && a.at && new Date(a.at).toDateString() !== new Date().toDateString() ? null : a.ans; }
   /* What a decision needs, in four fixed lines. PLAN writes them in the brief's "For Eugenio" section, each starting with its label:
      Now: ... / What changes: ... / What it means for you: ... / PLAN recommends: ...  They are shown here, so the brief need not be opened. */
   var DLAB = [['now', 'Now', /^now$/i], ['change', 'What changes', /^what (changes|would change)$/i], ['means', 'What it means for you', /^(what it means( for you)?|implications?)$/i], ['advice', 'PLAN recommends', /^(plan recommends|recommended|recommendation)$/i]];
