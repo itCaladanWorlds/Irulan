@@ -479,3 +479,4 @@ details.bgate>summary .bgt{order:1;flex:1 1 calc(100% - 44px)}details.bgate>summ
 .chips a:hover{border-color:var(--accent);color:var(--accent);text-decoration:none}
 .pn .btn.pv{background:var(--surface);color:var(--ink2);border-color:var(--line-strong)}.pn .btn.pv:hover{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
 .bmiss .bmore{margin:8px 0 0}
+@media(max-width:350px){.tabs a{font-size:10.5px;letter-spacing:-.01em}}
