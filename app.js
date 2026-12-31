@@ -226,9 +226,9 @@
     h += '<div class="who"><i class="av">' + esc(u.charAt(0).toUpperCase()) + '</i><span title="' + esc(u) + '">' + esc((function (n) { return n.charAt(0).toUpperCase() + n.slice(1); })(u.split('@')[0])) + '</span><button id="out">Sign out</button></div>';
     $('rail').innerHTML = h;
     paintLooksBadge();
-    // On a phone the menu is a bar of four tabs at the bottom, like Mentat's; More lists the shelves, Benchmarks and sign-out.
-    var tab = on === 'home' ? 'home' : on === 'steps' ? 'steps' : on === 'Wiki' ? 'wiki' : on === 'looks' ? 'looks' : 'more';
-    var TABS = [['home', '#/', ICON.home, 'Today'], ['steps', '#/step', ICON.steps, 'Steps'], ['wiki', w.root ? link(w.root.path) : '#/menu', ICON.wiki, 'Wiki'], ['looks', '#/looks', ICON.looks, 'Content<i id="looks-tn" class="ln"></i>'], ['more', '#/menu', ICON.more, 'More']];
+    // On a phone the menu is a bar of tabs at the bottom, like Mentat's: Today, Steps, Content, Benchmarks and More. More lists the wiki, the shelves and sign-out.
+    var tab = on === 'home' ? 'home' : on === 'steps' ? 'steps' : on === 'bench' ? 'bench' : on === 'looks' ? 'looks' : 'more';
+    var TABS = [['home', '#/', ICON.home, 'Today'], ['steps', '#/step', ICON.steps, 'Steps'], ['looks', '#/looks', ICON.looks, 'Content<i id="looks-tn" class="ln"></i>'], ['bench', '#/bench', ICON.bench, 'Benchmarks'], ['more', '#/menu', ICON.more, 'More']];
     $('tabs').innerHTML = TABS.map(function (t) { return '<a class="' + (t[0] === tab ? 'on' : '') + '" href="' + t[1] + '"' + (t[0] === tab ? ' aria-current="page"' : '') + '>' + ico(t[2]) + '<span>' + t[3] + '</span></a>'; }).join('');
     $('out').addEventListener('click', function () { sb.auth.signOut().then(function () { location.hash = ''; showGate('You are signed out.'); }); });
   }
@@ -1014,13 +1014,13 @@
     rail('more');
     var by = {}; shelves().forEach(function (x) { by[x.name] = x; });
     var row = function (href, dot, label, n, note) { return '<a href="' + href + '">' + dot + '<b>' + esc(label) + '</b>' + (n != null ? '<span class="note">' + n + '</span>' : '') + (note ? '<span class="s">' + esc(note) + '</span>' : '') + '</a>'; };
-    var h = '<h1>More</h1>';
+    var h = '<h1>More</h1>', wk = wiki();
+    if (wk.root) h += '<h2 class="glab">Read</h2><div class="card rows mrows">' + row(link(wk.root.path), '<i class="dot"></i>', 'Wiki', wk.pages ? wk.pages.length : null, 'How Ix, the plan and the tools work.') + '</div>';
     GROUPS.forEach(function (g) {
       var rows = g[1].filter(function (n) { return by[n] || g[0] === 'The plan'; });
       if (!rows.length) return;
       h += '<h2 class="glab">' + esc(g[0]) + '</h2><div class="card rows mrows">' + rows.map(function (n) { return row('#/shelf/' + encodeURIComponent(n), '<i class="dot' + hue(n) + '"></i>', n, by[n] ? by[n].pages.length : 0, NOTE[n]); }).join('') + '</div>';
     });
-    h += '<h2 class="glab">Numbers</h2><div class="card rows mrows">' + row('#/bench', '<i class="dot"></i>', 'Benchmarks', null, 'The gate numbers measured so far.') + row('#/looks', '<i class="dot"></i>', 'Content', null, 'Pictures and sounds that need your eye or ear: Good or Needs work.') + '</div>';
     var u = state.user || '';
     h += '<div class="mwho"><span class="note">Signed in as ' + esc(u) + '</span><button class="btn q" id="out2">Sign out</button></div>';
     $('view').innerHTML = h;
